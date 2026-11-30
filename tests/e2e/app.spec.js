@@ -3,17 +3,7 @@
 // what stands in for the outside services.
 'use strict';
 
-const { test, expect, FILM, SHORT_PLOT, FULL_PLOT } = require('./fixtures');
-
-const row = (page, panel, title) => page.locator(`#${panel} .title-row`, { hasText: title });
-
-async function addByHand(page, title) {
-  await page.locator('#addButton').click();
-  await page.locator('#addModes [data-add-mode="manual"]').click();
-  await page.locator('#manualTitle').fill(title);
-  await page.locator('#addToList').click();
-  await expect(page.locator('#addSheet')).not.toBeVisible();
-}
+const { test, expect, FILM, SHORT_PLOT, FULL_PLOT, addByHand, row } = require('./fixtures');
 
 test('switches between the three modes', async ({ app: page }) => {
   for (const [mode, panel] of [['rated', '#ratedPanel'], ['review', '#reviewPanel'], ['watchlist', '#watchlistPanel']]) {

@@ -148,7 +148,7 @@ const AppSettings = {
     // Unchecked here: a key that has stopped working falls back to the demo key
     if (has('omdbKey') && settings.omdbKey !== OMDb.personalKey) OMDb.setPersonalKey(settings.omdbKey);
     if (prefs) ReviewApp.savePrefs();
-    if (typeof Main !== 'undefined') Main.showSettings();
+    if (typeof SettingsUI !== 'undefined') SettingsUI.showSettings();
     return { applied: Object.keys(settings), skipped };
   }
 };

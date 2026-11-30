@@ -62,7 +62,7 @@ const UI = {
   // What ItemManager reports, as a toast
   setStatus(text) {
     const friendly = { 'duplicate item': 'Already in your titles', 'save failed': 'Could not save. Export a backup to be safe.' };
-    ReviewUI.toast(friendly[text] || text);
+    Toast.show(friendly[text] || text);
   },
 
   // A video opens on YouTube; anything else, a web search for the title
@@ -205,10 +205,10 @@ const UI = {
     if (found.imdbID) return this.choose(found);
     try {
       const imdbID = await TitleSearch.resolve(found);
-      if (!imdbID) return ReviewUI.toast(`Couldn’t find ${found.title} on IMDb`);
+      if (!imdbID) return Toast.show(`Couldn’t find ${found.title} on IMDb`);
       this.choose({ ...found, imdbID });
     } catch (error) {
-      ReviewUI.toast(error.message);
+      Toast.show(error.message);
     }
   },
 
@@ -284,7 +284,7 @@ const UI = {
       if (document.activeElement === els.addSearch) els.addSearch.blur();
       els.addSheet.querySelector('.sheet-body').scrollTop = 0;
     } catch (error) {
-      ReviewUI.toast(error.message);
+      Toast.show(error.message);
     }
   },
 
@@ -410,7 +410,7 @@ const UI = {
     if (!verdict.verdict) state.filter = 'all';
     this.render();
     const iconName = !verdict.verdict ? 'want' : verdict.stars === Title.LOVED_STARS ? 'heart' : `thumb-${verdict.verdict}`;
-    ReviewUI.toast(verdict.verdict ? `Added ${fields.title} to Rated` : `Added ${fields.title} to your watchlist`, iconName);
+    Toast.show(verdict.verdict ? `Added ${fields.title} to Rated` : `Added ${fields.title} to your watchlist`, iconName);
   },
 
   // ---- A title's sheet: review and edit in one place -------------------------------
