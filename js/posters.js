@@ -32,6 +32,13 @@ const Posters = {
   pictures: new Map(),
   lookups: new Map(),
 
+  // What the page does when pictures change, set by the page that draws them
+  // (js/app/main.js), so this file needn't know how any view is drawn:
+  //   searchRowFailed()   a search result's picture failed to load
+  //   listRowFailed(key)  a whole-list row's picture failed to load
+  //   picturesChanged()   lookups were reset (a new TMDB key): redraw
+  on: { searchRowFailed() {}, listRowFailed() {}, picturesChanged() {} },
+
   // Image errors don't bubble, but they can be caught on the way down
   init() {
     document.addEventListener('error', event => this.failed(event.target), true);
@@ -46,8 +53,8 @@ const Posters = {
     const listed = img.closest('[data-list-key]');
     img.replaceWith(this.standIn(img));
     if (row) this.repair(Library.get(row.dataset.id));
-    if (result) UI.fillPictures();
-    if (listed) ReviewUI.listPosterFailed(listed.dataset.listKey);
+    if (result) this.on.searchRowFailed();
+    if (listed) this.on.listRowFailed(listed.dataset.listKey);
   },
 
   // The first of these addresses that isn't known to be broken, or ''
@@ -122,7 +129,7 @@ const Posters = {
     this.pictures.clear();
     this.saveChecks({});
     this.sweep();
-    UI.render();
+    this.on.picturesChanged();
   },
 
   repair(t) {

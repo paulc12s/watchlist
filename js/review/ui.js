@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Paul Constantinides. Licensed under the MIT License; see LICENSE.
 // ============================================================================
 // Ratings UI
-// The card, its gestures and buttons, and review's sheets (lists, notes,
-// taste). Settings is js/app/settings-ui.js; the toast js/ui/toast.js. Everything rendered goes through html`` so film data from OMDb or
+// The card, its gestures and buttons, the header and switching lists. Review's
+// sheets are their own modules: the whole list (list-sheet.js), choosing a
+// list (category-sheet.js), notes (note-sheet.js) and My taste
+// (taste-sheet.js). Settings is js/app/settings-ui.js; the toast js/ui/toast.js. Everything rendered goes through html`` so film data from OMDb or
 // an imported file can't inject markup.
 // ============================================================================
 
@@ -18,9 +20,7 @@ const ReviewUI = {
   busy: false,
 
   init() {
-    const ids = ['card', 'stage', 'categoryButton', 'categoryName', 'categoryProgress', 'viewList', 'listSheet', 'listTitle', 'listSummary', 'listRows', 'listBody',
-      'tasteButton', 'categorySheet', 'categoryList', 'noteSheet', 'noteFilm',
-      'noteText', 'noteSave', 'tasteSheet', 'tasteBody', 'forYouButton', 'forYouSheet', 'forYouBody'];
+    const ids = ['card', 'stage', 'categoryName', 'categoryProgress', 'forYouButton', 'forYouSheet', 'forYouBody'];
     ids.forEach(id => { this.els[id] = document.getElementById(id); });
 
     document.querySelectorAll('.actions [data-action]').forEach(button => {
@@ -31,33 +31,13 @@ const ReviewUI = {
       if (target) this.act(target.dataset.action, Number(target.dataset.value) || 0);
     });
 
-    this.els.categoryButton.addEventListener('click', () => this.openCategories());
-    this.els.viewList.addEventListener('click', () => this.openListView());
-    this.els.listRows.addEventListener('click', event => {
-      const row = event.target.closest('[data-list-key]');
-      if (row) this.pickFromList(row.dataset.listKey);
-    });
-    this.els.tasteButton.addEventListener('click', () => this.openTaste());
     this.els.forYouButton.addEventListener('click', () => ForYou.open());
     ForYou.bind();
-    this.bindTitleSearch();
-    this.els.categoryList.addEventListener('click', event => {
-      const button = event.target.closest('[data-category]');
-      if (!button) return;
-      this.els.categorySheet.close();
-      this.switchCategory(button.dataset.category);
-    });
-    this.els.tasteBody.addEventListener('click', event => {
-      const tab = event.target.closest('[data-tab]');
-      if (tab) this.renderTaste(tab.dataset.tab);
-      const film = event.target.closest('[data-film]');
-      if (film) {
-        this.els.tasteSheet.close();
-        this.jumpTo(film.dataset.film);
-      }
-    });
-
-    this.els.noteSave.addEventListener('click', () => this.saveNote());
+    // Review's sheets
+    ListSheet.init();
+    CategorySheet.init();
+    NoteSheet.init();
+    TasteSheet.init();
     this.bindGestures();
     this.bindKeys();
   },
@@ -144,248 +124,10 @@ const ReviewUI = {
     this.els.categoryName.textContent = category.name;
     const left = Catalog.remaining(category.id);
     this.els.categoryProgress.textContent = left ? `${left} of ${total} to rate` : `All ${total} rated`;
-    if (this.els.listSheet.open) this.renderListView();
+    ListSheet.refresh();
   },
 
-  // ---- The whole list ---------------------------------------------------------
-  // Every title in the current list, in order, with how you rated it. A row
-  // opens your title's sheet, or deals a title you haven't got as the next
-  // card. Posters that aren't known yet are looked up as rows come on screen,
-  // so a long list doesn't spend OMDb's quota on rows nobody scrolls to.
 
-  openListView() {
-    this.els.listTitle.textContent = Catalog.get(Feed.categoryId).name;
-    this.renderListView();
-    this.els.listSheet.showModal();
-    this.els.listBody.scrollTop = 0;
-    this.watchListRows();
-  },
-
-  renderListView() {
-    const rows = Catalog.listRows(Feed.categoryId);
-    const { total, rated, loved, up, down } = Catalog.listSummary(rows);
-    const tally = (count, iconName, label) => count > 0 && html`<span class="list-tally" aria-label="${count} ${label}">${icon(iconName, 'tiny')}${count}</span>`;
-    this.els.listSummary.innerHTML = html`<span>${rated} of ${total} rated</span>
-      ${tally(loved, 'heart', 'loved')}${tally(up, 'thumb-up', 'liked')}${tally(down, 'thumb-down', 'not for me')}`;
-    const scrolled = this.els.listBody.scrollTop;
-    if (rows.length) updateRows(this.els.listRows, rows.map(row => ({ key: row.key, html: this.listRowHTML(row) })));
-    else this.els.listRows.innerHTML = html`<li class="hint">Nothing in this list yet.</li>`;
-    this.els.listBody.scrollTop = scrolled;
-    if (this.els.listSheet.open) this.watchListRows();
-  },
-
-  // Your verdict in the words and icons every mode uses; '' for none of those
-  LIST_STATUS: { Loved: ['heart', 'loved'], Liked: ['thumb-up', 'up'], 'Not for me': ['thumb-down', 'down'],
-    'On your list': ['want', 'want'], 'Not interested': ['pass', 'other'], Skipped: ['skip', 'other'] },
-
-  listRowHTML({ key, rank, title, year, entry, poster }) {
-    const status = entry ? Title.statusLabel(entry) : '';
-    const [iconName, tone] = this.LIST_STATUS[status] || [];
-    const picture = Posters.usable(poster, Posters.picture({ imdbID: MovieInfo.imdbID(key) }));
-    const stars = entry && entry.stars > 0 && !Title.isLoved(entry) ? `${entry.stars}★` : '';
-    return html`
-      <li class="list-row-item"><button type="button" class="film-row list-row" data-list-key="${key}" aria-label="${rank}. ${title}: ${status || 'not rated'}">
-        <span class="list-rank">${rank}</span>
-        ${picture ? html`<img src="${picture}" alt="" loading="lazy">` : html`<span class="thumb"></span>`}
-        <span class="film-text">
-          <span class="film-title">${title}${year && ` (${year})`}</span>
-          <span class="list-status ${tone || 'none'}">${iconName && icon(iconName, 'tiny')}${status || 'Not rated'}${stars && ` · ${stars}`}</span>
-        </span>
-      </button></li>`;
-  },
-
-  // Rows without a poster get theirs as they come on screen
-  watchListRows() {
-    if (this.listObserver) this.listObserver.disconnect();
-    const seq = this.listSeq = (this.listSeq || 0) + 1;
-    const waiting = [];
-    let running = 0;
-    const next = () => {
-      while (running < REVIEW.LIST_VIEW_LOOKUPS && waiting.length && seq === this.listSeq && this.els.listSheet.open) {
-        running++;
-        this.fillListRow(waiting.shift()).finally(() => {
-          running--;
-          next();
-        });
-      }
-    };
-    this.listObserver = new IntersectionObserver(entries => {
-      for (const { isIntersecting, target } of entries) {
-        if (!isIntersecting) continue;
-        this.listObserver.unobserve(target);
-        waiting.push(target.dataset.listKey);
-      }
-      next();
-    }, { root: this.els.listBody, rootMargin: REVIEW.LIST_VIEW_MARGIN });
-    this.els.listRows.querySelectorAll('[data-list-key] > .thumb').forEach(thumb => this.listObserver.observe(thumb.parentElement));
-  },
-
-  // Details for one row, from OMDb or what's kept; Wikipedia or TMDB if OMDb
-  // has no poster it can show. Trouble just leaves the row as it is
-  async fillListRow(key) {
-    try {
-      const info = await MovieInfo.fetch(key);
-      const imdbID = info && info.imdbID;
-      if (imdbID && !Posters.usable(info.poster, Posters.picture({ imdbID }))) await Posters.lookup({ imdbID });
-    } catch (error) {
-      return;
-    }
-    this.redrawListRow(key);
-  },
-
-  // A row's poster failed to load: look for another
-  listPosterFailed(key) {
-    const imdbID = MovieInfo.imdbID(key);
-    if (imdbID) Posters.lookup({ imdbID }).then(url => { if (url) this.redrawListRow(key); });
-  },
-
-  redrawListRow(key) {
-    if (!this.els.listSheet.open) return;
-    const row = this.els.listRows.querySelector(`[data-list-key="${CSS.escape(key)}"]`);
-    if (!row) return;
-    const data = Catalog.listRow(key, Catalog.get(Feed.categoryId).keys.indexOf(key));
-    // Through updateRows' cache, so the next redraw keeps this row's element
-    replaceRow(this.els.listRows, key, row.closest('li'), data ? this.listRowHTML(data) : null);
-  },
-
-  pickFromList(key) {
-    const imdbID = MovieInfo.imdbID(key);
-    const entry = imdbID && Library.byImdb(imdbID);
-    if (entry) return UI.openTitle(entry);
-    this.els.listSheet.close();
-    this.jumpTo(key);
-  },
-
-  openCategories() {
-    const groups = [...Catalog.groups()].map(([group, categories]) => html`
-      <section class="category-group">
-        <h3>${group}</h3>
-        ${categories.map(category => {
-          const total = category.keys.length;
-          // Skipped titles count as still to rate
-          const left = Catalog.remaining(category.id);
-          const finished = category.loaded && total > 0 && left === 0;
-          const note = category.media === 'tv' && !TMDB.hasKey() ? 'Needs a TMDB key (Settings)'
-            : finished ? 'All rated' : category.note;
-          return html`
-            <button type="button" class="category-option ${category.id === Feed.categoryId ? 'current' : ''} ${finished ? 'finished' : ''}" data-category="${category.id}">
-              <span class="option-name">${finished && icon('check', 'tiny')}${category.name}</span>
-              <span class="option-progress">${category.loaded && !finished ? `${left} to rate` : ''}</span>
-              ${note && html`<span class="option-note">${note}</span>`}
-            </button>`;
-        })}
-      </section>`);
-    this.els.categoryList.innerHTML = html`${groups}`;
-    TitleSearch.loadLists();
-    this.clearTitleSearch();
-    this.els.categorySheet.showModal();
-  },
-
-  // ---- Finding one title (Choose a list → search) ---------------------------
-  // Type a title (with a year, or an IMDb link) to rate one film or show
-  // straight away. Suggestions (js/review/title-search.js: your titles,
-  // recent and well-known ones, typos forgiven) show as you type; OMDb's
-  // results follow once you pause. Enter or a tap deals the card next, and
-  // the feed carries on from there.
-
-  titleSearch: { searcher: null, rows: [] },
-
-  bindTitleSearch() {
-    const input = document.getElementById('titleSearch');
-    const list = document.getElementById('titleSearchResults');
-    if (!input || !list) return;
-    this.titleSearch.searcher = TitleSearch.searcher(({ query, suggestions, results, state }) => {
-      this.showTitleResults(query.length > 0);
-      // Review rates films and shows; OMDb's other kinds stay out
-      const kept = results.filter(r => r.type === 'movie' || r.type === 'series').slice(0, 12);
-      if (query) this.renderTitleResults(query, suggestions, kept, state);
-    });
-    input.addEventListener('input', () => this.titleSearch.searcher.search(input.value));
-    input.addEventListener('keydown', event => {
-      if (event.key !== 'Enter') return;
-      event.preventDefault();
-      if (this.titleSearch.rows.length) this.pickTitle(this.titleSearch.rows[0]);
-    });
-    list.addEventListener('click', event => {
-      const row = event.target.closest('[data-found]');
-      if (row) this.pickTitle(this.titleSearch.rows[Number(row.dataset.found)]);
-    });
-  },
-
-  clearTitleSearch() {
-    const input = document.getElementById('titleSearch');
-    if (!input) return;
-    input.value = '';
-    this.titleSearch.searcher.cancel();
-    this.showTitleResults(false);
-  },
-
-  // While searching, the results take the lists' place
-  showTitleResults(searching) {
-    document.getElementById('titleSearchResults').hidden = !searching;
-    this.els.categoryList.hidden = searching;
-  },
-
-  // state: 'short' (keep typing), 'searching', 'done', or an error message
-  renderTitleResults(query, suggestions, results, state) {
-    this.titleSearch.rows = [...suggestions, ...results];
-    const status = found => {
-      const entry = TitleSearch.owned(found);
-      return entry ? Title.statusLabel(entry) || 'In your titles' : '';
-    };
-    const row = (r, i) => {
-      const mark = status(r);
-      return html`
-        <li><button type="button" class="film-row" data-found="${i}">
-          ${r.poster ? html`<img src="${r.poster}" alt="" loading="lazy">` : html`<span class="thumb"></span>`}
-          <span class="film-text">
-            <span class="film-title">${r.title}${r.year && ` (${r.year})`}</span>
-            <span class="film-why">${Title.TYPE_NAMES[r.type] || 'Film'}${mark && ` · ${mark}`}</span>
-          </span>
-        </button></li>`;
-    };
-    // With no results from OMDb, the suggestions are the best guess at what you meant
-    const didYouMean = state === 'done' && !results.length && suggestions.length;
-    const label = text => html`<li class="results-label">${text}</li>`;
-    const note = text => html`<li class="hint">${text}</li>`;
-    document.getElementById('titleSearchResults').innerHTML = html`
-      ${suggestions.length > 0 && label(didYouMean ? 'Did you mean' : 'Suggestions')}
-      ${suggestions.map(row)}
-      ${results.length > 0 && label('More results')}
-      ${results.map((r, i) => row(r, suggestions.length + i))}
-      ${state === 'short' ? note('Keep typing to search everything…')
-        : state === 'searching' ? note('Searching OMDb…')
-          : state === 'done' ? (!suggestions.length && !results.length ? note(`Nothing found for “${query}”. Check the spelling, add the year, or paste an IMDb link.`) : '')
-            : note(state)}`;
-  },
-
-  // A title you already have opens its sheet, as from +; anything else is
-  // dealt as the next card
-  async pickTitle(found) {
-    if (!found) return;
-    const openOwned = t => {
-      this.els.categorySheet.close();
-      this.clearTitleSearch();
-      UI.openTitle(t);
-    };
-    const have = TitleSearch.owned(found);
-    if (have) return openOwned(have);
-    let imdbID = found.imdbID;
-    if (!imdbID) {
-      Toast.show(`Finding ${found.title}…`);
-      try {
-        imdbID = await TitleSearch.resolve(found);
-      } catch (error) {
-        return Toast.show(error.message);
-      }
-      if (!imdbID) return Toast.show(`Couldn’t find ${found.title} on IMDb`);
-      if (Library.byImdb(imdbID)) return openOwned(Library.byImdb(imdbID));
-    }
-    MovieInfo.expected.set(imdbID, found.type === 'series' ? 'series' : 'movie');
-    this.els.categorySheet.close();
-    this.clearTitleSearch();
-    this.jumpTo(imdbID);
-  },
 
   // ---- Cards ----------------------------------------------------------------
 
@@ -572,7 +314,7 @@ const ReviewUI = {
     if (action === 'settings') return SettingsUI.open();
     if (action === 'retry') return this.show(key);
     if (action === 'next-list') return this.switchCategory(Catalog.nextId(Feed.categoryId));
-    if (action === 'view-list') return this.openListView();
+    if (action === 'view-list') return ListSheet.open();
     if (action === 'go-again') {
       Feed.start(Feed.categoryId);
       return this.advance();
@@ -634,7 +376,7 @@ const ReviewUI = {
         Ratings.setStars(info, value);
         return this.renderCard(key, info);
       case 'note':
-        return this.openNote(info);
+        return NoteSheet.open(info);
     }
   },
 
@@ -774,143 +516,5 @@ const ReviewUI = {
     });
   },
 
-  // ---- Notes ----------------------------------------------------------------
 
-  openNote(info) {
-    const entry = Ratings.get(info.imdbID);
-    this.noteFor = info;
-    this.els.noteFilm.textContent = `${info.title}${info.year ? ` (${info.year})` : ''}`;
-    this.els.noteText.value = entry ? entry.review : '';
-    this.els.noteSheet.showModal();
-    this.els.noteText.focus();
-  },
-
-  saveNote() {
-    const info = this.noteFor;
-    if (!info) return;
-    Ratings.update(info, { review: this.els.noteText.value });
-    this.els.noteSheet.close();
-    if (Feed.current() && MovieInfo.get(Feed.current()) === info) this.renderCard(Feed.current(), info);
-    const entry = Ratings.get(info.imdbID);
-    if (entry && !entry.verdict) Toast.show('Saved. Swipe right or left to rate it.', 'check');
-  },
-
-  // ---- Taste ----------------------------------------------------------------
-
-  computeTaste() {
-    return Taste.compute(Ratings.all(), {
-      tagsOf: entry => Catalog.basics(entry.imdbID).tags,
-      crowdOf: entry => Catalog.basics(entry.imdbID).likeRate
-    });
-  },
-
-  // How the recommender's guesses have held up against your verdicts
-  guessSection() {
-    const record = Guesses.record(Ratings.all());
-    if (record.total < REVIEW.MIN_GUESSES) return '';
-    const pct = x => `${Math.round(x * 100)}%`;
-    const top = Math.round(REC.STRONG_SHARE * 100);
-    const detail = group => `Seen ${pct(group.seen)} · liked ${pct(group.liked)} of those seen · not interested ${pct(group.passed)}`;
-    return html`
-      <section class="lean guesses">
-        <h3>How our guesses do</h3>
-        <p class="hint">From ${record.total} cards where we made a guess before you swiped.</p>
-        <ul>
-          <li class="lean-row"><span class="lean-name">Ranked in your top ${top}%</span><span class="lean-count">${record.top.count}</span></li>
-          <li class="guess-detail">${detail(record.top)}</li>
-          <li class="lean-row"><span class="lean-name">Everything else</span><span class="lean-count">${record.rest.count}</span></li>
-          <li class="guess-detail">${detail(record.rest)}</li>
-        </ul>
-        <p class="hint">Good guesses show up as a higher seen and liked share in the top group.</p>
-      </section>`;
-  },
-
-  crowdSection(crowd) {
-    if (crowd.compared < REVIEW.MIN_PROFILE_FILMS) return '';
-    const film = ({ entry, rate }) => html`
-      <li class="lean-row">
-        <span class="lean-name">${entry.title}${entry.year && ` (${entry.year})`}</span>
-        <span class="lean-count">${Math.round(rate * 100)}%</span>
-      </li>`;
-    return html`
-      <section class="lean crowd">
-        <h3>You vs. the crowd</h3>
-        <p class="hint">You agree with most MovieLens viewers on ${Math.round(100 * crowd.agree / crowd.compared)}% of ${crowd.compared} films. Percentages are the share of viewers who liked each film.</p>
-        ${crowd.likedAgainst.length > 0 && html`<p class="lean-label">You liked, most didn’t</p><ul>${crowd.likedAgainst.map(film)}</ul>`}
-        ${crowd.dislikedAgainst.length > 0 && html`<p class="lean-label">Most liked, you didn’t</p><ul>${crowd.dislikedAgainst.map(film)}</ul>`}
-      </section>`;
-  },
-
-  openTaste() {
-    this.renderTaste('up');
-    this.els.tasteSheet.showModal();
-  },
-
-  renderTaste(tab) {
-    const counts = Ratings.counts();
-    const taste = this.computeTaste();
-    const leaning = (title, rows) => {
-      const likes = rows.filter(r => r.lift > 0.04).slice(0, 6);
-      const dislikes = rows.filter(r => r.lift < -0.04).slice(-4).reverse();
-      if (!likes.length && !dislikes.length) return '';
-      const row = r => html`
-        <li class="lean-row">
-          <span class="lean-name">${r.name}</span>
-          <span class="lean-bar"><span class="lean-fill ${r.lift > 0 ? 'pos' : 'neg'}" data-rate="${Math.round(r.rate * 100)}"></span></span>
-          <span class="lean-count">${r.up}/${r.up + r.down}</span>
-        </li>`;
-      return html`
-        <section class="lean">
-          <h3>${title}</h3>
-          ${likes.length > 0 && html`<p class="lean-label">You lean toward</p><ul>${likes.map(row)}</ul>`}
-          ${dislikes.length > 0 && html`<p class="lean-label">You lean away from</p><ul>${dislikes.map(row)}</ul>`}
-        </section>`;
-    };
-
-    const filters = {
-      up: e => e.verdict === 'up',
-      down: e => e.verdict === 'down',
-      want: e => e.want,
-      skip: e => e.verdict === 'skip',
-      pass: e => e.verdict === 'pass'
-    };
-    const films = Ratings.all()
-      .filter(filters[tab])
-      .sort((a, b) => (b.updatedDate || '').localeCompare(a.updatedDate || ''))
-      .slice(0, 300);
-    const tabs = [['up', 'thumb-up', counts.up, 'Liked'], ['down', 'thumb-down', counts.down, 'Not for me'],
-      ['want', 'want', counts.want, 'Want to watch'], ['pass', 'pass', counts.pass, 'Not interested'], ['skip', 'skip', counts.skip, 'Skipped']];
-
-    this.els.tasteBody.innerHTML = html`
-      ${taste.judged < 20
-        ? html`<p class="hint">Rate at least 20 films with a thumb up or down for the profile to mean much. So far: ${taste.judged}. “Most watched” and “Love it or hate it” are the quickest lists for this.</p>`
-        : html`<p class="hint">You like ${Math.round(taste.overall * 100)}% of the ${taste.judged} films you’ve rated. Bars show how often you liked each group; counts are likes out of films rated.</p>`}
-      ${leaning('Genres', taste.genres)}
-      ${leaning('Themes & style', taste.tags)}
-      ${leaning('Decades', taste.decades)}
-      ${leaning('Directors', taste.directors)}
-      ${this.crowdSection(taste.crowd)}
-      ${this.guessSection()}
-      <section class="films">
-        <div class="segmented" role="tablist">
-          ${tabs.map(([id, iconName, count, label]) => html`
-            <button type="button" role="tab" data-tab="${id}" aria-selected="${id === tab}" aria-label="${label}">${icon(iconName)}<span>${count}</span></button>`)}
-        </div>
-        ${films.length
-          ? html`<ul class="film-list">${films.map(e => html`
-              <li><button type="button" class="film-row" data-film="${e.imdbID}">
-                ${e.poster ? html`<img src="${e.poster}" alt="" loading="lazy">` : html`<span class="thumb"></span>`}
-                <span class="film-text">
-                  <span class="film-title">${e.title}${e.year && ` (${e.year})`}</span>
-                  <span class="film-meta">${e.stars > 0 && [...Array(e.stars)].map(() => icon('star', 'tiny filled'))}${e.rewatch && icon('rewatch', 'tiny')}${e.review && icon('note', 'tiny')}</span>
-                </span>
-              </button></li>`)}</ul>`
-          : html`<p class="hint">Nothing here yet.</p>`}
-      </section>`;
-
-    // Bar widths are set here; the page's CSP doesn't allow inline style attributes
-    this.els.tasteBody.querySelectorAll('.lean-fill').forEach(bar => {
-      bar.style.width = `${bar.dataset.rate}%`;
-    });
-  }
 };
