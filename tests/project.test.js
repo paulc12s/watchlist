@@ -13,7 +13,7 @@ const NOTICE = 'Copyright (c) 2026 Paul Constantinides. Licensed under the MIT L
 function sourceFiles(dir) {
   return fs.readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap(entry => {
     const rel = path.join(dir, entry.name);
-    if (entry.isDirectory()) return ['js', 'js/app', 'js/review'].includes(rel) ? sourceFiles(rel) : [];
+    if (entry.isDirectory()) return ['js', 'js/app', 'js/review', 'js/ui'].includes(rel) ? sourceFiles(rel) : [];
     return /\.(js|css|html)$/.test(entry.name) ? [rel] : [];
   });
 }

@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Paul Constantinides. Licensed under the MIT License; see LICENSE.
 // ============================================================================
 // Ratings UI
-// The card, its gestures and buttons, and the sheets (lists, notes, taste,
-// settings). Everything rendered goes through html`` so film data from OMDb or
+// The card, its gestures and buttons, and review's sheets (lists, notes,
+// taste). Settings is js/app/settings-ui.js; the toast js/ui/toast.js. Everything rendered goes through html`` so film data from OMDb or
 // an imported file can't inject markup.
 // ============================================================================
 
@@ -16,14 +16,11 @@ const ReviewUI = {
   paused: false,
   renderSeq: 0,
   busy: false,
-  toastTimer: null,
 
   init() {
     const ids = ['card', 'stage', 'categoryButton', 'categoryName', 'categoryProgress', 'viewList', 'listSheet', 'listTitle', 'listSummary', 'listRows', 'listBody',
-      'tasteButton', 'settingsButton', 'toast', 'categorySheet', 'categoryList', 'noteSheet', 'noteFilm',
-      'noteText', 'noteSave', 'tasteSheet', 'tasteBody', 'settingsSheet', 'exportBackup', 'importButton',
-      'importFile', 'importError', 'exportAI', 'tmdbKey', 'tmdbSave', 'omdbKey', 'omdbSave', 'omdbError',
-      'forYouButton', 'forYouSheet', 'forYouBody'];
+      'tasteButton', 'categorySheet', 'categoryList', 'noteSheet', 'noteFilm',
+      'noteText', 'noteSave', 'tasteSheet', 'tasteBody', 'forYouButton', 'forYouSheet', 'forYouBody'];
     ids.forEach(id => { this.els[id] = document.getElementById(id); });
 
     document.querySelectorAll('.actions [data-action]').forEach(button => {
@@ -43,7 +40,6 @@ const ReviewUI = {
     this.els.tasteButton.addEventListener('click', () => this.openTaste());
     this.els.forYouButton.addEventListener('click', () => ForYou.open());
     ForYou.bind();
-    this.els.settingsButton.addEventListener('click', () => this.openSettings());
     this.bindTitleSearch();
     this.els.categoryList.addEventListener('click', event => {
       const button = event.target.closest('[data-category]');
@@ -61,32 +57,16 @@ const ReviewUI = {
       }
     });
 
-    document.querySelectorAll('dialog [data-close]').forEach(button => {
-      button.addEventListener('click', () => button.closest('dialog').close());
-    });
-    document.querySelectorAll('dialog').forEach(dialog => {
-      // Tapping the backdrop closes the sheet
-      dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
-    });
-
     this.els.noteSave.addEventListener('click', () => this.saveNote());
-    this.bindSettings();
     this.bindGestures();
     this.bindKeys();
-  },
-
-  toast(message, iconName = '') {
-    clearTimeout(this.toastTimer);
-    this.els.toast.innerHTML = html`${iconName && icon(iconName)}<span>${message}</span>`;
-    this.els.toast.classList.add('show');
-    this.toastTimer = setTimeout(() => this.els.toast.classList.remove('show'), 2600);
   },
 
   // ---- Lists ----------------------------------------------------------------
 
   async switchCategory(id, { announce = true } = {}) {
     if (!id) {
-      this.toast('Every list is rated');
+      Toast.show('Every list is rated');
       return;
     }
     const category = Catalog.get(id);
@@ -121,7 +101,7 @@ const ReviewUI = {
     // A list you pick yourself and have rated all of says so, rather than
     // quietly moving on to another list
     if (announce && Catalog.remaining(id) === 0) return this.renderFinished(category);
-    if (announce) this.toast(category.name);
+    if (announce) Toast.show(category.name);
     this.advance();
   },
 
@@ -392,13 +372,13 @@ const ReviewUI = {
     if (have) return openOwned(have);
     let imdbID = found.imdbID;
     if (!imdbID) {
-      this.toast(`Finding ${found.title}…`);
+      Toast.show(`Finding ${found.title}…`);
       try {
         imdbID = await TitleSearch.resolve(found);
       } catch (error) {
-        return this.toast(error.message);
+        return Toast.show(error.message);
       }
-      if (!imdbID) return this.toast(`Couldn’t find ${found.title} on IMDb`);
+      if (!imdbID) return Toast.show(`Couldn’t find ${found.title} on IMDb`);
       if (Library.byImdb(imdbID)) return openOwned(Library.byImdb(imdbID));
     }
     MovieInfo.expected.set(imdbID, found.type === 'series' ? 'series' : 'movie');
@@ -422,7 +402,7 @@ const ReviewUI = {
         this.renderEmpty();
         return;
       }
-      this.toast(`Finished “${finished}”. Now: ${Catalog.get(nextId).name}`);
+      Toast.show(`Finished “${finished}”. Now: ${Catalog.get(nextId).name}`);
       return this.switchCategory(nextId, { announce: false });
     }
     this.show(key);
@@ -589,7 +569,7 @@ const ReviewUI = {
   async act(action, value) {
     if (this.busy) return;
     const key = Feed.current();
-    if (action === 'settings') return this.openSettings();
+    if (action === 'settings') return SettingsUI.open();
     if (action === 'retry') return this.show(key);
     if (action === 'next-list') return this.switchCategory(Catalog.nextId(Feed.categoryId));
     if (action === 'view-list') return this.openListView();
@@ -604,7 +584,7 @@ const ReviewUI = {
       return;
     }
     if (action === 'back') {
-      if (!Feed.back()) return this.toast('This is the first one');
+      if (!Feed.back()) return Toast.show('This is the first one');
       await this.fly('back');
       return this.show(Feed.current());
     }
@@ -633,7 +613,7 @@ const ReviewUI = {
         // Not interested: you haven't seen it and don't want to
         if (Ratings.hasOpinion(info.imdbID) || Title.isSeen(entry)) return this.refuseSeen();
         const guess = this.judge(key, info, { verdict: 'pass', want: false });
-        this.toast(guess ? `Not interested. We guessed ${Guesses.label(guess)}` : 'Not interested', 'pass');
+        Toast.show(guess ? `Not interested. We guessed ${Guesses.label(guess)}` : 'Not interested', 'pass');
         await this.fly('skip');
         return this.advance();
       }
@@ -643,7 +623,7 @@ const ReviewUI = {
         const unseenVerdict = entry && (entry.verdict === 'skip' || entry.verdict === 'pass');
         Ratings.update(info, want && unseenVerdict ? { want, verdict: '' } : { want });
         if (!want) return this.renderCard(key, info);
-        this.toast('Added to want to watch', 'want');
+        Toast.show('Added to want to watch', 'want');
         await this.fly('skip');
         return this.advance();
       }
@@ -671,7 +651,7 @@ const ReviewUI = {
   // rewatch, which mean seen) can't take it
   refuseSeen() {
     this.nudge();
-    this.toast('You’ve rated this one. Swipe right or left to save it.');
+    Toast.show('You’ve rated this one. Swipe right or left to save it.');
   },
 
   // Only a title's first verdict is scored against the guess
@@ -693,7 +673,7 @@ const ReviewUI = {
     } else if (info && info.tmdbRating) {
       parts.push(`TMDB viewers rate it ${info.tmdbRating}/10`);
     }
-    if (parts.length) this.toast(parts.join('. '), verdict === 'up' ? 'thumb-up' : 'thumb-down');
+    if (parts.length) Toast.show(parts.join('. '), verdict === 'up' ? 'thumb-up' : 'thumb-down');
   },
 
   // Animate the card off screen in the direction of the action
@@ -812,7 +792,7 @@ const ReviewUI = {
     this.els.noteSheet.close();
     if (Feed.current() && MovieInfo.get(Feed.current()) === info) this.renderCard(Feed.current(), info);
     const entry = Ratings.get(info.imdbID);
-    if (entry && !entry.verdict) this.toast('Saved. Swipe right or left to rate it.', 'check');
+    if (entry && !entry.verdict) Toast.show('Saved. Swipe right or left to rate it.', 'check');
   },
 
   // ---- Taste ----------------------------------------------------------------
@@ -932,129 +912,5 @@ const ReviewUI = {
     this.els.tasteBody.querySelectorAll('.lean-fill').forEach(bar => {
       bar.style.width = `${bar.dataset.rate}%`;
     });
-  },
-
-  // ---- Settings -------------------------------------------------------------
-
-  openSettings() {
-    this.els.settingsSheet.querySelectorAll('[data-order]').forEach(button => {
-      button.setAttribute('aria-checked', String(button.dataset.order === Feed.order));
-    });
-    this.els.tmdbKey.value = TMDB.key;
-    this.els.omdbKey.value = OMDb.personalKey;
-    this.els.omdbError.hidden = true;
-    this.els.importError.hidden = true;
-    Main.showBackup();
-    if (!this.els.settingsSheet.open) this.els.settingsSheet.showModal();
-  },
-
-  // Checked with OMDb first, so a mistyped key isn't saved and then quietly
-  // replaced by the demo key on every visit. Problems show in the sheet: a
-  // toast would sit behind it
-  async saveOmdbKey() {
-    const key = this.els.omdbKey.value.trim();
-    const button = this.els.omdbSave;
-    const problem = message => {
-      this.els.omdbError.textContent = message;
-      this.els.omdbError.hidden = false;
-    };
-    this.els.omdbError.hidden = true;
-    if (!key) {
-      OMDb.setPersonalKey('');
-      this.els.settingsSheet.close();
-      this.toast('OMDb key removed: using the app’s key', 'check');
-      return;
-    }
-    if (!OMDb.KEY_SHAPE.test(key)) {
-      problem('An OMDb key is 8 characters, like 1a2b3c4d.');
-      return;
-    }
-    button.disabled = true;
-    try {
-      const result = await OMDb.checkKey(key);
-      if (result === 'rejected') {
-        problem('OMDb didn’t accept that key. If it’s new, open the activation link in OMDb’s email first.');
-        return;
-      }
-      OMDb.setPersonalKey(key);
-      this.els.settingsSheet.close();
-      this.toast(result === 'limit' ? 'OMDb key saved (its quota is used up for today)' : 'OMDb key saved on this device', 'check');
-    } catch (error) {
-      problem(`${error.message}, so the key wasn’t saved. Try again.`);
-    } finally {
-      button.disabled = false;
-    }
-  },
-
-  bindSettings() {
-    this.els.settingsSheet.querySelectorAll('[data-order]').forEach(button => {
-      button.addEventListener('click', () => {
-        Feed.order = button.dataset.order;
-        // Just the choice: opening the sheet again would also reset the key
-        // fields, losing a key typed but not yet saved
-        setChecked(this.els.settingsSheet, 'order', Feed.order);
-        ReviewApp.savePrefs();
-        if (!this.feedStarted()) return;
-        Feed.start(Feed.categoryId);
-        this.advance();
-      });
-    });
-
-    this.els.tmdbSave.addEventListener('click', () => {
-      TMDB.key = this.els.tmdbKey.value.trim();
-      Posters.recheck();
-      ReviewApp.savePrefs();
-      TitleSearch.refreshRecent();
-      this.els.settingsSheet.close();
-      this.toast(TMDB.key ? 'TMDB key saved on this device' : 'TMDB key removed', 'check');
-      if (this.feedStarted() && Catalog.isTv(Feed.categoryId)) this.switchCategory(Feed.categoryId, { announce: false });
-    });
-
-    this.els.omdbSave.addEventListener('click', () => this.saveOmdbKey());
-
-    this.els.exportBackup.addEventListener('click', () => {
-      const extra = AppSettings.included() ? { settings: AppSettings.collect() } : {};
-      this.download(Library.fileName('watchlist'), Library.exportText('app', extra));
-      Backup.noteExport();
-      Main.showBackup();
-    });
-    this.els.exportAI.addEventListener('click', async () => {
-      const text = Ratings.aiProfile(this.computeTaste());
-      try {
-        await navigator.clipboard.writeText(text);
-        this.toast('Copied. Paste it into Claude.', 'check');
-      } catch (error) {
-        this.download(Library.fileName('taste-profile', 'md'), text, 'text/markdown');
-      }
-    });
-
-    this.els.importButton.addEventListener('click', () => this.els.importFile.click());
-    this.els.importFile.addEventListener('change', async () => {
-      const file = this.els.importFile.files[0];
-      this.els.importFile.value = '';
-      if (!file) return;
-      this.els.importError.hidden = true;
-      try {
-        const { added, updated, applied } = await AppSettings.importFile(file);
-        const titles = added || updated ? `${added} new, ${updated} updated` : 'nothing new';
-        this.toast(`Imported: ${titles}${applied.length ? `; ${applied.length} setting${applied.length === 1 ? '' : 's'} applied` : ''}`);
-        this.els.settingsSheet.close();
-        this.updateHeader();
-      } catch (error) {
-        // Shown in the sheet: a toast would sit behind the open dialog
-        this.els.importError.textContent = `Import failed: ${error.message}`;
-        this.els.importError.hidden = false;
-      }
-    });
-
-  },
-
-  download(filename, text, type = 'application/json') {
-    const url = URL.createObjectURL(new Blob([text], { type }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 };

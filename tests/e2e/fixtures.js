@@ -25,6 +25,8 @@ const FILM = {
   Ratings: [{ Source: 'Rotten Tomatoes', Value: '91%' }]
 };
 const SHORT_PLOT = 'A short plot.';
+// Every bundled film, so review mode's cards get details that match them
+const CATALOG = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'categories.json'), 'utf8')).movies;
 const FULL_PLOT = 'The whole plot, which goes on for much longer than the short one does.';
 
 function omdb(url) {
@@ -33,6 +35,14 @@ function omdb(url) {
     return /testfilm/i.test(q.get('s'))
       ? { Response: 'True', totalResults: '1', Search: [{ Title: FILM.Title, Year: FILM.Year, imdbID: FILM.imdbID, Type: 'movie', Poster: FILM.Poster }] }
       : { Response: 'False', Error: 'Movie not found!' };
+  }
+  // The film Settings asks for to check a key works
+  if (q.get('i') === 'tt0111161') return { Response: 'True', imdbID: 'tt0111161', Title: 'The Shawshank Redemption', Year: '1994', Type: 'movie' };
+  const known = CATALOG[q.get('i')];
+  if (known) {
+    const [title, year, genres] = known;
+    return { Response: 'True', imdbID: q.get('i'), Title: title, Year: String(year), Type: 'movie', Genre: String(genres || '').split('|').join(', '),
+      Director: 'A Director', Actors: 'An Actor', Plot: `About ${title}.`, imdbRating: '7.5', Poster: `https://m.media-amazon.com/images/M/${q.get('i')}.jpg` };
   }
   const wanted = q.get('i') === FILM.imdbID || /testfilm/i.test(q.get('t') || '');
   if (!wanted) return { Response: 'False', Error: 'Incorrect IMDb ID.' };
@@ -48,7 +58,8 @@ async function serve(context) {
       return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' });
     }
     if (url.hostname === 'www.omdbapi.com') return route.fulfill({ json: omdb(url) });
-    if (url.hostname === 'api.themoviedb.org') return route.fulfill({ status: 404, json: {} });
+    // Empty lists and no matches: enough for a device with a key
+    if (url.hostname === 'api.themoviedb.org') return route.fulfill({ json: { results: [], total_pages: 1, movie_results: [], tv_results: [] } });
     if (url.hostname === 'www.wikidata.org' || url.hostname === 'en.wikipedia.org') return route.fulfill({ json: { search: [], query: { search: [] } } });
     if (/^(m\.media-amazon\.com|image\.tmdb\.org|i\.ytimg\.com|upload\.wikimedia\.org)$/.test(url.hostname)) {
       return route.fulfill({ body: PIXEL, contentType: 'image/png' });
@@ -71,4 +82,18 @@ const test = base.test.extend({
   }
 });
 
-module.exports = { test, expect: base.expect, FILM, SHORT_PLOT, FULL_PLOT };
+// Adds a title through the By hand pane
+async function addByHand(page, title) {
+  await page.locator('#addButton').click();
+  await page.locator('#addModes [data-add-mode="manual"]').click();
+  await page.locator('#manualTitle').fill(title);
+  await page.locator('#addToList').click();
+  await base.expect(page.locator('#addSheet')).not.toBeVisible();
+}
+
+const row = (page, panel, title) => page.locator(`#${panel} .title-row`, { hasText: title });
+
+// The toast's text once it shows
+const toast = page => page.locator('#toast');
+
+module.exports = { test, expect: base.expect, FILM, SHORT_PLOT, FULL_PLOT, ORIGIN, addByHand, row, toast };

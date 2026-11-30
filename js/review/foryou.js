@@ -100,7 +100,7 @@ const ForYou = {
       }
       if (event.target.closest('[data-action="settings"]')) {
         ReviewUI.els.forYouSheet.close();
-        ReviewUI.openSettings();
+        SettingsUI.open();
       }
     });
   },
@@ -201,19 +201,19 @@ const ForYou = {
   async decide(key, decision) {
     try {
       const info = await MovieInfo.fetch(key);
-      if (!MovieInfo.isUsable(info, key)) return ReviewUI.toast('Couldn’t find that title');
+      if (!MovieInfo.isUsable(info, key)) return Toast.show('Couldn’t find that title');
       if (decision === 'want') {
         const entry = Ratings.get(info.imdbID);
         const unseen = entry && (entry.verdict === 'skip' || entry.verdict === 'pass');
         Ratings.update(info, unseen ? { want: true, verdict: '' } : { want: true });
-        ReviewUI.toast(`Added ${info.title} to want to watch`, 'want');
+        Toast.show(`Added ${info.title} to want to watch`, 'want');
       } else {
         Ratings.update(info, { verdict: 'pass', want: false });
-        ReviewUI.toast(`Not interested in ${info.title}`, 'pass');
+        Toast.show(`Not interested in ${info.title}`, 'pass');
       }
       this.render();
     } catch (error) {
-      ReviewUI.toast(`Couldn’t save that: ${error.message}`);
+      Toast.show(`Couldn’t save that: ${error.message}`);
     }
   },
 
