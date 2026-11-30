@@ -64,7 +64,7 @@ const Guesses = {
   // For Catalog.learnScore: widely seen films with little evidence either way
   learnScore() {
     const graph = Recommender.filmGraph;
-    const { results } = Recommender.score(Ratings.all(), 'great', graph);
+    const { results } = Recommender.score(Ratings.all(), 'great', graph, { reasons: false, sort: false });
     const evidence = new Map(results.map(r => [r.film.id, r.evidence]));
     return key => {
       const id = MovieInfo.imdbID(key) || key;
@@ -130,8 +130,8 @@ const ForYou = {
     if (judged < REVIEW.MIN_FOR_YOU) {
       return this.show(html`<p class="hint">Give at least ${REVIEW.MIN_FOR_YOU} films a thumb up or down first. So far: ${judged}.</p>`);
     }
-    const top = Recommender.strongPicks(entries);
-    const { great, fun } = this.without(Recommender.lanes(entries, REVIEW.FOR_YOU_PICKS), top);
+    const { top, ...both } = Recommender.forYou(entries, REVIEW.FOR_YOU_PICKS);
+    const { great, fun } = this.without(both, top);
     this.show(html`
       ${this.topLane(top, 'films')}
       ${this.lane('Great films for you', 'Close to your best-rated films, and well regarded', great, 'films')}
@@ -151,8 +151,9 @@ const ForYou = {
     try {
       await TvRecs.refresh(entries);
       const graph = TvRecs.graph(entries);
-      top = Recommender.strongPicks(entries, graph);
-      lanes = this.without(Recommender.lanes(entries, REVIEW.FOR_YOU_PICKS, graph), top);
+      const { top: strong, ...both } = Recommender.forYou(entries, REVIEW.FOR_YOU_PICKS, graph);
+      top = strong;
+      lanes = this.without(both, top);
       if (TvRecs.ratedShows(entries) < TV_REC.BRIDGE_UNTIL_RATED) {
         const filmTaste = Taste.compute(entries.filter(e => e.type === 'movie'), {
           tagsOf: entry => Catalog.basics(entry.imdbID).tags

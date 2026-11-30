@@ -9,3 +9,7 @@
 /tools/.cache/
 # Full personal ratings, for local testing only (tests/fixtures/ratings-sample.csv is the shared one)
 /data/test ratings.csv
+# Browser tests (npm run test:e2e)
+/node_modules/
+/test-results/
+/playwright-report/

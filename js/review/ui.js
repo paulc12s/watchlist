@@ -264,8 +264,8 @@ const ReviewUI = {
     const row = this.els.listRows.querySelector(`[data-list-key="${CSS.escape(key)}"]`);
     if (!row) return;
     const data = Catalog.listRow(key, Catalog.get(Feed.categoryId).keys.indexOf(key));
-    if (data) row.closest('li').outerHTML = this.listRowHTML(data);
-    else row.closest('li').remove();
+    // Through updateRows' cache, so the next redraw keeps this row's element
+    replaceRow(this.els.listRows, key, row.closest('li'), data ? this.listRowHTML(data) : null);
   },
 
   pickFromList(key) {
@@ -491,7 +491,7 @@ const ReviewUI = {
 
     this.els.card.className = `card${info ? '' : ' loading'}`;
     this.els.card.innerHTML = html`
-      ${info && info.poster
+      ${info && Posters.usable(info.poster)
         ? html`<img class="poster" src="${info.poster}" alt="" draggable="false" data-card="${film.title}">`
         : html`<div class="poster placeholder"><span>${film.title}</span></div>`}
       <div class="stamp stamp-up">${icon('thumb-up')}<span>Like</span></div>
@@ -945,7 +945,7 @@ const ReviewUI = {
     this.els.omdbError.hidden = true;
     this.els.importError.hidden = true;
     Main.showBackup();
-    this.els.settingsSheet.showModal();
+    if (!this.els.settingsSheet.open) this.els.settingsSheet.showModal();
   },
 
   // Checked with OMDb first, so a mistyped key isn't saved and then quietly
@@ -990,7 +990,9 @@ const ReviewUI = {
     this.els.settingsSheet.querySelectorAll('[data-order]').forEach(button => {
       button.addEventListener('click', () => {
         Feed.order = button.dataset.order;
-        this.openSettings();
+        // Just the choice: opening the sheet again would also reset the key
+        // fields, losing a key typed but not yet saved
+        setChecked(this.els.settingsSheet, 'order', Feed.order);
         ReviewApp.savePrefs();
         if (!this.feedStarted()) return;
         Feed.start(Feed.categoryId);

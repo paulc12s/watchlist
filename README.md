@@ -19,6 +19,13 @@ The app is `app.html`. The addresses of the retired Watchlist and Ratings pages 
 node --test tests/*.test.js
 ```
 
+Browser tests (`tests/e2e/`) run the real pages in Chromium with Playwright, a development-only dependency (the app itself still has none). The pages are served from the folder under a made-up https address, and OMDb, TMDB, Wikidata, Wikipedia and the poster hosts get canned answers (`tests/e2e/fixtures.js`), so no server, key or network is needed. Each test runs at desktop and phone size, and fails on any error in the page. Pull requests run them too (`.github/workflows/tests.yml`).
+
+```
+npm install && npx playwright install chromium    # once
+npm run test:e2e
+```
+
 `tests/library.test.js` covers the shared record, merging, imports and exports, and bringing titles in from the retired pages; `tests/lists.test.js` the Watchlist and Rated lists; `tests/review.test.js` review mode, the recommender, search and award lists; `tests/data.test.js` the bundled data files and the tools that build them; `tests/store.test.js` storage safety, on a stand-in IndexedDB (`tests/fixtures/fake-indexeddb.js`); `tests/backup.test.js` backup reminders, the banner and the version check; `tests/settings.test.js` settings in files, and importing one; `tests/details.test.js` the more-details panel and the OMDb and TMDB fields it uses; `tests/dom.test.js` how lists redraw; `tests/project.test.js` checks every source file carries the copyright notice, every page's assets exist, every script a page loads compiles and every element it looks up is in the page (the scripts that draw the pages need a browser, so nothing else runs them), the forwarding pages, icons and themes. `tests/fixtures/` holds a sample of every file format the apps have exported, written by that version's own code; the tests import each one and fail if any field is dropped or changed. If you rename a field, keep reading the old name in `Title.sanitize` (and `Title.suppliedFields`) and add it to `FIELD_NOW` in `tests/library.test.js`. If you change the export format, add a new fixture.
 
 ## Deploying

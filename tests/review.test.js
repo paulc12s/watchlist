@@ -975,3 +975,45 @@ test('details an earlier version kept as one list are moved to a record each, on
   assert.equal(stopped.Store.saved.has('movie_info_v1'), true);
   assert.equal(stopped.MovieInfo.get('tt0000001').title, 'Alpha', 'and its details are still used this visit');
 });
+
+test('guesses count a title\'s place without sorting, and land exactly where the sorted order puts it', () => {
+  const { Recommender, REC, makeGraph } = require('../js/review/recommend.js');
+  // A seeded shuffle of links, with many exact ties (shared averages, equal sims)
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const ids = Array.from({ length: 120 }, (_, k) => `F${k}`);
+  const graph = makeGraph(ids.map(id => ({ id, imdbID: id, title: id, likeRate: 0.8, average: [3, 3.5, 4][Math.floor(random() * 3)], popularity: 0.5 })),
+    entry => entry.imdbID);
+  for (let a = 0; a < ids.length; a++) {
+    for (let n = 0; n < 6; n++) {
+      const b = Math.floor(random() * ids.length);
+      if (a === b) continue;
+      const sim = [0.1, 0.2, 0.3][Math.floor(random() * 3)];
+      graph.link(a, b, sim); graph.link(b, a, sim);
+    }
+  }
+  const entries = ids.slice(0, 15).map((imdbID, k) => ({ imdbID, verdict: k % 4 ? 'up' : 'down', stars: k % 5 ? 0 : 5 }));
+
+  // How guess placed titles before: sort everything, then look it up
+  const sortedGuess = id => {
+    const i = graph.index.get(id);
+    const { results } = Recommender.score(entries.filter(e => graph.keyOf(e) !== id), 'great', graph);
+    const at = results.findIndex(r => r.i === i);
+    if (at === -1 || !results[at].evidence) return null;
+    const top = at < Recommender.strongCut(results.length);
+    return { percentile: 1 - at / Math.max(1, results.length - 1), rank: at + 1, top,
+      strong: top && results[at].strong >= REC.STRONG_LINKS, evidence: results[at].evidence };
+  };
+  let compared = 0;
+  for (const id of ids) {
+    const expected = sortedGuess(id);
+    assert.deepEqual(plain(Recommender.guess(id, entries, graph)), plain(expected), id);
+    if (expected) compared++;
+  }
+  assert.ok(compared > 50, `compared ${compared} guesses`);
+
+  // For you scores the great lane once and gets what the two calls gave
+  const both = Recommender.forYou(entries, 10, graph);
+  assert.deepEqual(plain(both.top), plain(Recommender.strongPicks(entries, graph)));
+  assert.deepEqual(plain({ great: both.great, fun: both.fun }), plain(Recommender.lanes(entries, 10, graph)));
+});

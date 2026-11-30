@@ -141,7 +141,10 @@ const Recommender = {
   // 'great', 'fun', 'flat' (all likes equal, for comparison) or 'crowd' (crowd only).
   // evidence is how strongly each title links to titles you liked, and
   // strong how many of those links are close ones (STRONG_LINK).
-  score(entries, lane, graph = this.filmGraph) {
+  // options: reasons false skips noting which liked titles each one is close
+  // to (only picks shown to you need them); sort false leaves the results in
+  // graph order, for a caller that only wants one title's place (guess)
+  score(entries, lane, graph = this.filmGraph, { reasons: noteReasons = true, sort = true } = {}) {
     const n = graph.items.length;
     const touched = new Set(entries.filter(e => e.verdict || e.want).map(e => graph.keyOf(e)).filter(Boolean));
     const sums = new Float64Array(n);
@@ -164,8 +167,10 @@ const Recommender = {
           if (like) {
             positive[c] += sim;
             if (sim >= REC.STRONG_LINK) strong[c]++;
-            if (!reasons.has(c)) reasons.set(c, []);
-            reasons.get(c).push([j, sim]);
+            if (noteReasons) {
+              if (!reasons.has(c)) reasons.set(c, []);
+              reasons.get(c).push([j, sim]);
+            }
           }
         }
       }
@@ -183,13 +188,14 @@ const Recommender = {
       }
       results.push({ film: item, score, i, evidence: positive[i], strong: strong[i] });
     });
-    results.sort((a, b) => b.score - a.score);
+    // Stable, so ties stay in graph order (guess counts places the same way)
+    if (sort) results.sort((a, b) => b.score - a.score);
     return { results, reasons };
   },
 
   // Top picks for a lane, each with the liked titles most similar to it
-  recommend(entries, lane, limit = 20, graph = this.filmGraph) {
-    const { results, reasons } = this.score(entries, lane, graph);
+  recommend(entries, lane, limit = 20, graph = this.filmGraph, scored = this.score(entries, lane, graph)) {
+    const { results, reasons } = scored;
     return results.filter(r => this.fits(r, lane)).slice(0, limit).map(r => this.pick(r, reasons, graph));
   },
 
@@ -211,19 +217,26 @@ const Recommender = {
 
   // The standouts: great-lane titles in your top 1% with at least
   // STRONG_LINKS close links to titles you liked. Often none; never padded.
-  strongPicks(entries, graph = this.filmGraph) {
-    const { results, reasons } = this.score(entries, 'great', graph);
+  strongPicks(entries, graph = this.filmGraph, scored = this.score(entries, 'great', graph)) {
+    const { results, reasons } = scored;
     return results.slice(0, this.strongCut(results.length))
       .filter(r => r.strong >= REC.STRONG_LINKS && this.fits(r, 'great'))
       .map(r => this.pick(r, reasons, graph));
   },
 
   // Both lanes, with the fun lane leaving out titles already in the great lane
-  lanes(entries, limit = 20, graph = this.filmGraph) {
-    const great = this.recommend(entries, 'great', limit, graph);
+  lanes(entries, limit = 20, graph = this.filmGraph, greatScored = this.score(entries, 'great', graph)) {
+    const great = this.recommend(entries, 'great', limit, graph, greatScored);
     const shown = new Set(great.map(item => item.id));
     const fun = this.recommend(entries, 'fun', limit * 2, graph).filter(item => !shown.has(item.id)).slice(0, limit);
     return { great, fun };
+  },
+
+  // What For you shows: the strong picks and both lanes, scoring the great
+  // lane once for both
+  forYou(entries, limit = 20, graph = this.filmGraph) {
+    const greatScored = this.score(entries, 'great', graph);
+    return { top: this.strongPicks(entries, graph, greatScored), ...this.lanes(entries, limit, graph, greatScored) };
   },
 
   // How a title you haven't rated ranks for you, as a guess to reveal after
@@ -233,16 +246,22 @@ const Recommender = {
   guess(id, entries, graph = this.filmGraph) {
     const i = graph.index.get(id);
     if (i === undefined) return null;
-    const { results } = this.score(entries.filter(e => graph.keyOf(e) !== id), 'great', graph);
-    const at = results.findIndex(r => r.i === i);
-    if (at === -1 || !results[at].evidence) return null;
+    const { results } = this.score(entries.filter(e => graph.keyOf(e) !== id), 'great', graph, { reasons: false, sort: false });
+    const mine = results.find(r => r.i === i);
+    if (!mine || !mine.evidence) return null;
+    // Its place in score()'s sorted order, counted rather than sorted for: the
+    // sort is stable, so a tie comes first only if it's earlier in the graph
+    let at = 0;
+    for (const r of results) {
+      if (r.score > mine.score || (r.score === mine.score && r.i < i)) at++;
+    }
     const top = at < this.strongCut(results.length);
     return {
       percentile: 1 - at / Math.max(1, results.length - 1),
       rank: at + 1,
       top,
-      strong: top && results[at].strong >= REC.STRONG_LINKS,
-      evidence: results[at].evidence
+      strong: top && mine.strong >= REC.STRONG_LINKS,
+      evidence: mine.evidence
     };
   },
 };

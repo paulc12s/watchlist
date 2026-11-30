@@ -195,7 +195,7 @@ const ListView = {
     if (!titles.length) {
       const query = s.quickSearch;
       const empty = {
-        queue: 'Nothing to watch yet.', watched: 'Nothing watched yet. Tap a thumb on a title once you’ve seen it.',
+        queue: 'Nothing to watch yet.',
         rated: 'Nothing rated here yet. Rate titles with 👍, 👎 or ❤️ in Watchlist or Review.'
       }[s.list];
       list.innerHTML = html`<div class="empty">

@@ -52,7 +52,7 @@ function load() {
   };
   const context = vm.createContext({ document });
   vm.runInContext(read('js/dom.js'), context);
-  return { updateRows: context.updateRows, parsed };
+  return { updateRows: context.updateRows, replaceRow: context.replaceRow, parsed };
 }
 
 const row = (key, text = key) => ({ key, html: `<i>${text}</i>` });
@@ -145,4 +145,23 @@ test('a poster that fails in a search row or a whole-list row asks for a replace
   Posters.failed(image({ '.result': {} }));
   Posters.failed(image({ '[data-list-key]': { dataset: { listKey: 'tt0000001' } } }));
   assert.deepEqual(calls, ['search', 'list:tt0000001']);
+});
+
+test('a row redrawn on its own stays in the cache, so the next redraw keeps it', () => {
+  const { updateRows, replaceRow, parsed } = load();
+  const list = container();
+  updateRows(list, [row('a'), row('b')]);
+  replaceRow(list, 'a', list.childNodes[0], '<i>A2</i>');
+  const redrawn = list.childNodes[0];
+  assert.equal(shown(list), '<i>A2</i><i>b</i>');
+  const before = parsed.length;
+  updateRows(list, [row('a', 'A2'), row('b')]);
+  assert.equal(parsed.length, before, 'nothing parsed again');
+  assert.equal(list.childNodes[0], redrawn, 'the redrawn element, not the one cached before it');
+
+  // Removed on its own, it's gone from the cache too, and comes back fresh
+  replaceRow(list, 'b', list.childNodes[1], null);
+  assert.equal(shown(list), '<i>A2</i>');
+  updateRows(list, [row('a', 'A2'), row('b')]);
+  assert.equal(shown(list), '<i>A2</i><i>b</i>');
 });

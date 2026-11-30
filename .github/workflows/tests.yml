@@ -19,3 +19,19 @@ jobs:
 
       - name: Run tests
         run: node --test tests/*.test.js
+
+  # The pages in a real browser (tests/e2e/), with every outside service stood in for
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        run: npx playwright test
