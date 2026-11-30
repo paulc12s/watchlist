@@ -127,14 +127,12 @@ test('rows long out of view are let go once there are many', () => {
 
 test('a poster that fails in a search row or a whole-list row asks for a replacement', () => {
   const calls = [];
-  const context = vm.createContext({
-    UI: { fillPictures: () => calls.push('search') },
-    ReviewUI: { listPosterFailed: key => calls.push(`list:${key}`) },
-    Library: { get: () => undefined }
-  });
+  const context = vm.createContext({ Library: { get: () => undefined } });
   vm.runInContext(`${read('js/posters.js')}\nthis.Posters = Posters;`, context);
   const { Posters } = context;
   Posters.standIn = () => ({});
+  // Through the page's hooks: posters.js knows no view
+  Posters.on = { searchRowFailed: () => calls.push('search'), listRowFailed: key => calls.push(`list:${key}`), picturesChanged() {} };
 
   // Like a real element: once replaced it has no ancestors to find
   const image = ancestors => ({

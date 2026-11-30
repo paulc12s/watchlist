@@ -66,7 +66,7 @@ const TitleSearch = {
         for (let page = 1; page <= pages; page++) {
           const data = await TMDB.request(path, { page });
           for (const item of (data && Array.isArray(data.results) ? data.results : [])) {
-            const parsed = this.parseTmdb(item, path.startsWith('/tv') ? 'tv' : path.startsWith('/movie') ? 'movie' : item.media_type);
+            const parsed = TMDB.parseEntry(item, path.startsWith('/tv') ? 'tv' : path.startsWith('/movie') ? 'movie' : item.media_type);
             if (parsed && !titles.has(parsed.tmdb)) titles.set(parsed.tmdb, parsed);
           }
         }
@@ -78,21 +78,6 @@ const TitleSearch = {
     this.recent = { fetchedDate: Date.now(), titles: [...titles.values()].slice(0, 500) };
     this.index = null;
     Store.scheduleSave(this.RECENT_KEY, () => this.recent);
-  },
-
-  // A TMDB list entry, kept only if it's a film or show with a name
-  parseTmdb(item, media) {
-    if (!item || !Number.isInteger(item.id) || (media !== 'movie' && media !== 'tv')) return null;
-    const title = typeof (item.title || item.name) === 'string' ? (item.title || item.name).slice(0, 300) : '';
-    if (!title) return null;
-    const date = String(item.release_date || item.first_air_date || '');
-    const poster = typeof item.poster_path === 'string' && /^\/[\w.-]+$/.test(item.poster_path)
-      ? `https://image.tmdb.org/t/p/w185${item.poster_path}` : '';
-    return {
-      tmdb: `${media}:${item.id}`, title, year: /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null,
-      type: media === 'tv' ? 'series' : 'movie', poster,
-      popularity: typeof item.popularity === 'number' ? item.popularity : 0
-    };
   },
 
   // ---- Matching ----------------------------------------------------------------
@@ -281,7 +266,7 @@ const TitleSearch = {
       attempt(() => Wikipedia.search(title)),
       hasTmdb ? attempt(() => TMDB.request('/search/multi', { query: title })) : null
     ]);
-    const fromTmdb = (tmdb && Array.isArray(tmdb.results) ? tmdb.results : []).map(item => this.parseTmdb(item, item && item.media_type)).filter(Boolean);
+    const fromTmdb = (tmdb && Array.isArray(tmdb.results) ? tmdb.results : []).map(item => TMDB.parseEntry(item, item && item.media_type)).filter(Boolean);
     const same = r => `${this.normalize(r.title)}|${parseInt(r.year, 10) || ''}`;
     const known = new Map();
     const remember = r => [r.imdbID, same(r)].filter(Boolean).forEach(id => known.set(id, r));

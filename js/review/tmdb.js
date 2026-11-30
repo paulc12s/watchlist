@@ -76,8 +76,23 @@ const TMDB = {
     const data = await this.request(`/find/${encodeURIComponent(imdbID)}`, { external_source: 'imdb_id' });
     const list = media => (data && Array.isArray(data[`${media}_results`]) ? data[`${media}_results`] : []);
     const movie = list('movie')[0], show = list('tv')[0];
-    const entry = TitleSearch.parseTmdb(movie || show, movie ? 'movie' : 'tv');
+    const entry = this.parseEntry(movie || show, movie ? 'movie' : 'tv');
     return entry ? { ...entry, imdbID, poster: entry.poster.replace('/w185/', '/w500/') } : null;
+  },
+
+  // A TMDB list entry, kept only if it's a film or show with a name
+  parseEntry(item, media) {
+    if (!item || !Number.isInteger(item.id) || (media !== 'movie' && media !== 'tv')) return null;
+    const title = typeof (item.title || item.name) === 'string' ? (item.title || item.name).slice(0, 300) : '';
+    if (!title) return null;
+    const date = String(item.release_date || item.first_air_date || '');
+    const poster = typeof item.poster_path === 'string' && /^\/[\w.-]+$/.test(item.poster_path)
+      ? `https://image.tmdb.org/t/p/w185${item.poster_path}` : '';
+    return {
+      tmdb: `${media}:${item.id}`, title, year: /^\d{4}/.test(date) ? Number(date.slice(0, 4)) : null,
+      type: media === 'tv' ? 'series' : 'movie', poster,
+      popularity: typeof item.popularity === 'number' ? item.popularity : 0
+    };
   },
 
   // Who's in a film or show, by IMDb ID: [{ name, character }], billing

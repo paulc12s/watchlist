@@ -74,7 +74,10 @@ const test = base.test.extend({
   app: async ({ context, page, errors }, use) => {
     await serve(context);
     page.on('pageerror', error => errors.push(`pageerror: ${error.message}`));
-    page.on('console', message => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
+    page.on('console', message => {
+      // A test that makes a resource fail on purpose sets page.expectFailedLoads
+      if (message.type() === 'error' && !(page.expectFailedLoads && /Failed to load resource/.test(message.text()))) errors.push(`console: ${message.text()}`);
+    });
     await page.goto(`${ORIGIN}/app.html`);
     await base.expect(page.locator('#watchlistPanel')).toBeVisible();
     await use(page);

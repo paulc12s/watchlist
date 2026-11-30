@@ -21,6 +21,11 @@ const Main = {
     // Sheets close the same way everywhere (js/ui/dialogs.js). Review's UI
     // binds its card and sheets now; its feed waits for review mode.
     // Settings is its own sheet, for every mode (js/app/settings-ui.js)
+    Posters.on = {
+      searchRowFailed: () => UI.fillPictures(),
+      listRowFailed: key => ListSheet.posterFailed(key),
+      picturesChanged: () => UI.render()
+    };
     Posters.init();
     Dialogs.init();
     ReviewUI.init();

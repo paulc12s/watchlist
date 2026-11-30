@@ -68,7 +68,7 @@ const SettingsUI = {
       this.showBackup();
     });
     els.exportAI.addEventListener('click', async () => {
-      const text = Ratings.aiProfile(ReviewUI.computeTaste());
+      const text = Ratings.aiProfile(TasteSheet.compute());
       try {
         await navigator.clipboard.writeText(text);
         Toast.show('Copied. Paste it into Claude.', 'check');

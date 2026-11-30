@@ -734,12 +734,12 @@ test('title suggestions forgive half-typed words and typos, and put your titles 
 });
 
 test('recent titles from TMDB are parsed defensively', () => {
-  const { TitleSearch } = loadReview();
-  assert.deepEqual(plain(TitleSearch.parseTmdb({ id: 7, title: 'Bugonia', release_date: '2025-10-24', poster_path: '/a.jpg', popularity: 50 }, 'movie')),
+  const { TitleSearch, TMDB } = loadReview();
+  assert.deepEqual(plain(TMDB.parseEntry({ id: 7, title: 'Bugonia', release_date: '2025-10-24', poster_path: '/a.jpg', popularity: 50 }, 'movie')),
     { tmdb: 'movie:7', title: 'Bugonia', year: 2025, type: 'movie', poster: 'https://image.tmdb.org/t/p/w185/a.jpg', popularity: 50 });
-  assert.equal(TitleSearch.parseTmdb({ id: 8, name: 'A show', poster_path: 'javascript:x' }, 'tv').poster, '');
-  assert.equal(TitleSearch.parseTmdb({ id: 9, name: 'Someone' }, 'person'), null);
-  assert.equal(TitleSearch.parseTmdb({ id: '10', title: 'Bad id' }, 'movie'), null);
+  assert.equal(TMDB.parseEntry({ id: 8, name: 'A show', poster_path: 'javascript:x' }, 'tv').poster, '');
+  assert.equal(TMDB.parseEntry({ id: 9, name: 'Someone' }, 'person'), null);
+  assert.equal(TMDB.parseEntry({ id: '10', title: 'Bad id' }, 'movie'), null);
 });
 
 test('award lists: listed where the yearly Best Picture lists were, fetched only when opened', async () => {
