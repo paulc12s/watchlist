@@ -76,6 +76,9 @@ const TagInput = {
     this.menu = this.root.querySelector('.tag-menu');
     this.ghostTyped = this.root.querySelector('.tag-ghost-typed');
     this.ghostRest = this.root.querySelector('.tag-ghost-rest');
+    // However the sheet closes (Escape, a save, iOS dismissing it), stop
+    // fitting it above the keyboard
+    this.sheet.addEventListener('close', () => this.leaveFocus());
 
     this.input.addEventListener('focus', () => {
       this.enterFocus();

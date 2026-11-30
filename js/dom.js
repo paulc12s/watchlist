@@ -79,3 +79,22 @@ function updateRows(container, rows) {
     }
   }
 }
+
+// One row of an updateRows list redrawn on its own (a poster found, say):
+// element is the row on screen now, markup its new html, or null to remove
+// it. Keeps updateRows' cache in step, so the next redraw doesn't throw away
+// this element for the one the cache still held
+function replaceRow(container, key, element, markup) {
+  const cache = ROW_CACHES.get(container);
+  if (markup === null) {
+    element.remove();
+    if (cache) cache.delete(key);
+    return;
+  }
+  const template = document.createElement('template');
+  template.innerHTML = String(markup);
+  const fresh = template.content.children[0];
+  container.insertBefore(fresh, element);
+  element.remove();
+  if (cache) cache.set(key, { markup: String(markup), element: fresh });
+}
