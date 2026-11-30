@@ -76,11 +76,18 @@ const OMDb = {
   },
 
   // Film or show details: { imdbID, title, year, type, genres, director,
-  // writer, actors, plot, runtime, imdbRating, poster }, or null if OMDb has
-  // no such title. params: { i: imdbID } or { t: title, y: year, type }
+  // writer, actors, plot, runtime, imdbRating, poster, ... }, or null if OMDb
+  // has no such title. params: { i: imdbID } or { t: title, y: year, type }
   async details(params) {
     const data = await this.request({ plot: 'short', ...params });
     return data.Response === 'True' ? this.parseDetails(data) : null;
+  },
+
+  // The same, with the whole plot rather than a line or two. A request of its
+  // own, so it's only made when someone asks to see more
+  async fullDetails(imdbID) {
+    const data = await this.request({ i: imdbID, plot: 'full' });
+    return data.Response === 'True' ? this.parseDetails(data, 3000) : null;
   },
 
   // One page of search results: { items: [{ imdbID, title, year, type, poster }], total, tooMany }
@@ -170,7 +177,7 @@ const OMDb = {
 
   // ---- Parsing ---------------------------------------------------------------
 
-  parseDetails(data) {
+  parseDetails(data, plotLength = 1000) {
     if (!data || !this.isImdbID(data.imdbID) || data.Type === 'game') return null;
     const year = parseInt(this.text(data.Year, 20), 10);
     const rating = Number(this.text(data.imdbRating, 10));
@@ -186,15 +193,33 @@ const OMDb = {
       director: this.text(data.Director, 200),
       writer: this.text(data.Writer, 300),
       actors: this.text(data.Actors, 300),
-      plot: this.text(data.Plot, 1000),
+      plot: this.text(data.Plot, plotLength),
       runtime: this.text(data.Runtime, 20),
       imdbRating: rating > 0 && rating <= 10 ? rating : null,
       // The film's certificate or TV guideline ("PG-13", "TV-MA"), and the
       // Rotten Tomatoes critics' score (0-100), which OMDb has for films only
       rated: this.text(data.Rated, 20),
       rottenTomatoes: tomatoScore !== null && tomatoScore <= 100 ? tomatoScore : null,
-      poster: this.url(data.Poster)
+      poster: this.url(data.Poster),
+      // For the details a sheet shows on request; not kept with a title.
+      // awards is OMDb's summary ("Won 7 Oscars. 120 wins & 200 nominations total.")
+      released: this.text(data.Released, 20),
+      language: this.text(data.Language, 200),
+      country: this.text(data.Country, 200),
+      awards: this.text(data.Awards, 300),
+      metascore: this.count(data.Metascore, 100),
+      imdbVotes: this.count(data.imdbVotes),
+      boxOffice: /^\$[\d,]+$/.test(this.text(data.BoxOffice, 30)) ? this.text(data.BoxOffice, 30) : '',
+      seasons: this.count(data.totalSeasons, 1000)
     };
+  },
+
+  // A whole number OMDb gives as text ("1,234,567"), or null
+  count(value, max = Infinity) {
+    const digits = this.text(value, 20);
+    if (!/^\d[\d,]*$/.test(digits)) return null;
+    const number = Number(digits.replace(/,/g, ''));
+    return Number.isSafeInteger(number) && number <= max ? number : null;
   },
 
   // Strings only, capped, and without OMDb's "N/A"

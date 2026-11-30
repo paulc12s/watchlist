@@ -270,6 +270,8 @@ const UI = {
       const found = (await TitleSearch.details(result)) || result;
       const details = { ...found, poster: Posters.usable(found.poster, result.poster, Posters.picture(result)) };
       this.add.chosen = details;
+      // Each choice starts with its extra details closed
+      els.addChosen.dataset.shown = '';
       this.showChosen(els.addChosen, details);
       els.addResults.innerHTML = html`<button type="button" class="link-button" data-back>${icon('back', 'tiny')}Other results</button>`;
       els.addResults.querySelector('[data-back]').addEventListener('click', () => {
@@ -305,13 +307,21 @@ const UI = {
         ${this.credits(t) && html`<p class="row-meta">${this.credits(t)}</p>`}
         <div class="honors"></div>
         ${t.plot && html`<p class="plot">${t.plot}</p>`}
-      </div>`;
+      </div>
+      ${MoreDetails.html(t)}`;
   },
 
   // The details, then an icon for each kind of recognition once its files are
   // here (they're fetched once). A sheet redrawn by then keeps its own icons
   showChosen(container, t) {
+    // Redrawn with more of the same title's details open, they stay open
+    const panel = container.querySelector('.more-details');
+    const keepOpen = Boolean(panel && panel.open && container.dataset.shown === t.imdbID);
+    container.classList.remove('more-open');
+    container.dataset.shown = t.imdbID || '';
     container.innerHTML = this.chosenHTML(t);
+    MoreDetails.attach(container, t);
+    if (keepOpen) container.querySelector('.more-details').open = true;
     const slot = container.querySelector('.honors');
     Catalog.recognition(t.imdbID).then(groups => this.showHonors(slot, groups));
   },
@@ -464,6 +474,7 @@ const UI = {
     };
     els.titleName.textContent = t.title;
     els.titleDetails.dataset.id = t.id;
+    els.titleDetails.dataset.shown = '';
     this.showChosen(els.titleDetails, t);
     this.fillDetails(t);
     els.titleNotes.value = t.review;

@@ -80,6 +80,28 @@ const TMDB = {
     return entry ? { ...entry, imdbID, poster: entry.poster.replace('/w185/', '/w500/') } : null;
   },
 
+  // Who's in a film or show, by IMDb ID: [{ name, character }], billing
+  // order, or [] if TMDB doesn't have it. Two requests, made on request only
+  async cast(imdbID) {
+    const entry = await this.find(imdbID);
+    if (!entry) return [];
+    const show = entry.tmdb.startsWith(TV_KEY_PREFIX);
+    const id = entry.tmdb.slice(entry.tmdb.indexOf(':') + 1);
+    const data = await this.request(show ? `/tv/${encodeURIComponent(id)}/aggregate_credits` : `/movie/${encodeURIComponent(id)}/credits`);
+    return this.parseCast(data);
+  },
+
+  // Untrusted like the rest: names and parts as capped strings. A show's
+  // credits list each actor's roles across seasons; the first is the part
+  parseCast(data, limit = 12) {
+    const text = (value, max) => (typeof value === 'string' ? value.trim().substring(0, max) : '');
+    const list = data && Array.isArray(data.cast) ? data.cast : [];
+    return list.filter(c => c && text(c.name, 100)).slice(0, limit).map(c => {
+      const role = Array.isArray(c.roles) && c.roles[0] ? c.roles[0].character : c.character;
+      return { name: text(c.name, 100), character: text(role, 100) };
+    });
+  },
+
   // Full details for a search entry's key ('movie:603' or 'tv:1396')
   async titleDetails(key) {
     if (key.startsWith(TV_KEY_PREFIX)) {

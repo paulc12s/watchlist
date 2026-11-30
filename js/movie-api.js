@@ -154,6 +154,19 @@ const MovieAPI = {
       .trim();
   },
 
+  // Details with the whole plot (OMDb.fullDetails), kept like getDetails'
+  fullCache: new Map(),
+
+  async getFullDetails(imdbID) {
+    if (!imdbID) throw new Error('Invalid IMDB ID');
+    if (!this.fullCache.has(imdbID)) {
+      const details = await OMDb.fullDetails(imdbID);
+      if (!details) return null;
+      this.fullCache.set(imdbID, details);
+    }
+    return this.fullCache.get(imdbID);
+  },
+
   async getDetails(imdbID) {
     if (!imdbID) {
       throw new Error('Invalid IMDB ID');

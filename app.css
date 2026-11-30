@@ -781,6 +781,150 @@
   color: var(--ink-2);
 }
 
+/* More details: closed under the summary, the full width of the sheet. Open,
+   the whole plot inside it replaces the summary's two lines */
+.chosen.more-open .plot {
+  display: none;
+}
+
+.more-details {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+}
+
+.more-details > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  list-style: none;
+  color: var(--accent);
+  font-size: 0.84rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.more-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-details > summary .icon {
+  transform: rotate(-90deg);
+  transition: transform 0.15s ease;
+}
+
+.more-details[open] > summary .icon {
+  transform: none;
+}
+
+.more-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 0 4px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-2);
+}
+
+.more-body h4 {
+  margin: 0 0 4px;
+  font-size: 0.74rem;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.more-body p {
+  margin: 0 0 4px;
+}
+
+.more-body .more-plot {
+  color: var(--ink);
+}
+
+.more-body .link-button {
+  align-self: flex-start;
+  text-decoration: none;
+}
+
+.more-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.more-scores li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.74rem;
+  line-height: 1.25;
+}
+
+.more-scores strong {
+  font-size: 1rem;
+  color: var(--ink);
+}
+
+.more-award {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.more-award .icon {
+  flex: none;
+  margin-top: 2px;
+}
+
+.more-award.won .icon {
+  color: var(--star);
+}
+
+.more-award strong {
+  color: var(--ink);
+}
+
+.more-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 3px 12px;
+  margin: 0;
+}
+
+.more-facts dt {
+  color: var(--ink-3);
+}
+
+.more-facts dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+.more-cast {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  columns: 2 12rem;
+  column-gap: 16px;
+  color: var(--ink);
+}
+
+.more-cast li {
+  break-inside: avoid;
+  padding: 1px 0;
+}
+
+.more-cast span {
+  color: var(--ink-3);
+}
+
 /* Tags: each one a chip in a box that looks like a text field, with the
    suggestions over what's below, so nothing moves as you type */
 .tag-field {
@@ -984,7 +1128,8 @@
 }
 
 .sheet.tag-focus .chosen .plot,
-.sheet.tag-focus .chosen .honors {
+.sheet.tag-focus .chosen .honors,
+.sheet.tag-focus .chosen .more-details {
   display: none;
 }
 
