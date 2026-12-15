@@ -8,8 +8,8 @@ const assert = require('node:assert/strict');
 const { load, SHARED, plain } = require('./helpers');
 
 function loadDetails() {
-  return load([...SHARED, 'js/dom.js', 'js/movie-api.js', 'js/review/config.js', 'js/review/tmdb.js', 'js/app/more-details.js'],
-    'Store, OMDb, TMDB, MovieAPI, MoreDetails, html');
+  return load([...SHARED, 'js/dom.js', 'js/movie-api.js', 'js/review/config.js', 'js/review/tmdb.js', 'js/app/more-details.js', 'js/app/trailers.js'],
+    'Store, OMDb, TMDB, MovieAPI, MoreDetails, Trailers, html');
 }
 
 const inception = {
@@ -90,4 +90,37 @@ test('more details: only for films and shows with an IMDb ID, and what they show
   assert.equal(MoreDetails.compact(999), '999');
   assert.equal(MoreDetails.compact(45210), '45K');
   assert.equal(MoreDetails.compact(12345678), '12M');
+});
+
+test('TMDB trailer: the official one first, only real YouTube trailers, else none', () => {
+  const { TMDB } = loadDetails();
+  const video = (key, more = {}) => ({ site: 'YouTube', type: 'Trailer', official: false, key, ...more });
+  assert.equal(TMDB.parseTrailer({ results: [video('aaaaaaaaaaa'), video('bbbbbbbbbb-', { official: true })] }), 'bbbbbbbbbb-');
+  assert.equal(TMDB.parseTrailer({ results: [null, video('ccccccccccc', { type: 'Teaser' }), video('ddddddddddd', { site: 'Vimeo' }), video('"><script>x'), video(42), video('aaaaaaaaaaa')] }), 'aaaaaaaaaaa');
+  for (const none of [null, {}, { results: 'x' }, { results: [] }]) assert.equal(TMDB.parseTrailer(none), '');
+});
+
+test('trailer link: a YouTube search until TMDB names one; looked up once, and again after a failure', async () => {
+  const { Trailers, TMDB, setFetch } = loadDetails();
+  const t = { title: 'Fast & Furious', year: 2009, type: 'movie', imdbID: 'tt1013752' };
+  assert.equal(new URL(Trailers.searchUrl(t)).searchParams.get('search_query'), 'Fast & Furious 2009 official trailer');
+  assert.equal(String(Trailers.html({ title: 'A video', type: 'youtube' })), '');
+
+  const asked = [];
+  let down = true;
+  setFetch(async url => {
+    asked.push(new URL(url).pathname);
+    if (down) throw new Error('offline');
+    const json = /\/find\//.test(url) ? { tv_results: [{ id: 7, name: 'A show' }] } : { results: [{ site: 'YouTube', type: 'Trailer', key: 'aaaaaaaaaaa' }] };
+    return { ok: true, status: 200, json: async () => json };
+  });
+  assert.equal(await Trailers.lookup(t.imdbID), '');
+  assert.equal(asked.length, 0, 'no key, no request');
+  TMDB.key = 'k';
+  assert.equal(await Trailers.lookup(t.imdbID), '');
+  down = false;
+  asked.length = 0;
+  assert.equal(await Trailers.lookup(t.imdbID), 'aaaaaaaaaaa');
+  assert.equal(await Trailers.lookup(t.imdbID), 'aaaaaaaaaaa');
+  assert.deepEqual(asked, ['/3/find/tt1013752', '/3/tv/7/videos']);
 });
