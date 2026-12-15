@@ -345,11 +345,30 @@
   color: var(--ink-2);
 }
 
-.honors {
+/* The trailer, then an icon for each kind of recognition. An icon's note hangs
+   from the whole row, so it has the row's width however few icons there are */
+.chosen-links {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   margin: 6px 0 0;
+}
+
+.pill.trailer-link {
+  min-height: 34px;
+  padding: 0 12px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.trailer-link .icon {
+  color: var(--accent);
+}
+
+.honors {
+  display: flex;
+  gap: 6px;
 }
 
 .honors:empty {
@@ -757,7 +776,13 @@
   display: none;
 }
 
-.chosen > img,
+.chosen-poster {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.chosen-poster img,
 .chosen .poster-blank {
   width: 72px;
   height: auto;
@@ -1122,13 +1147,13 @@
   gap: 10px;
 }
 
-.sheet.tag-focus .chosen > img,
+.sheet.tag-focus .chosen-poster img,
 .sheet.tag-focus .chosen .poster-blank {
   width: 44px;
 }
 
 .sheet.tag-focus .chosen .plot,
-.sheet.tag-focus .chosen .honors,
+.sheet.tag-focus .chosen .chosen-links,
 .sheet.tag-focus .chosen .more-details {
   display: none;
 }

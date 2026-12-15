@@ -67,13 +67,14 @@ const UI = {
 
   // A video opens on YouTube; anything else, a web search for the title
   openWeb(t) {
-    if (t.youtubeID) {
-      window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(t.youtubeID)}`, '_blank', 'noopener');
-      return;
-    }
+    window.open(this.webUrl(t), '_blank', 'noopener');
+  },
+
+  webUrl(t) {
+    if (t.youtubeID) return `https://www.youtube.com/watch?v=${encodeURIComponent(t.youtubeID)}`;
     const kind = { movie: 'movie', series: 'tv show', youtube: 'youtube video' }[t.type];
     const query = [t.title, t.year, kind, t.platform && t.platform !== 'YouTube' ? t.platform : ''].filter(Boolean).join(' ');
-    window.open(`https://www.google.com/search?q=${encodeURIComponent(query)}`, '_blank', 'noopener');
+    return `https://www.google.com/search?q=${encodeURIComponent(query)}`;
   },
 
   // Suggestions for the platform field, read when a sheet opens, as the tag fields' are
@@ -296,7 +297,8 @@ const UI = {
   chosenHTML(t) {
     const genres = Array.isArray(t.genres) ? t.genres.join(', ') : '';
     return html`
-      ${posterHTML(t)}
+      <a class="chosen-poster" href="${this.webUrl(t)}" target="_blank" rel="noopener noreferrer"
+        aria-label="${t.type === 'youtube' ? 'Watch' : 'Search the web for'} ${t.title}">${posterHTML(t)}</a>
       <div>
         <p class="row-title">${t.title}${t.year ? ` (${t.year})` : ''}</p>
         <p class="row-meta">
@@ -305,7 +307,7 @@ const UI = {
             Number.isInteger(t.rottenTomatoes) && `🍅\u00a0${t.rottenTomatoes}%`].filter(Boolean).join(' · ')}
         </p>
         ${this.credits(t) && html`<p class="row-meta">${this.credits(t)}</p>`}
-        <div class="honors"></div>
+        <div class="chosen-links">${Trailers.html(t)}<div class="honors"></div></div>
         ${t.plot && html`<p class="plot">${t.plot}</p>`}
       </div>
       ${MoreDetails.html(t)}`;
@@ -321,6 +323,7 @@ const UI = {
     container.dataset.shown = t.imdbID || '';
     container.innerHTML = this.chosenHTML(t);
     MoreDetails.attach(container, t);
+    Trailers.attach(container, t);
     if (keepOpen) container.querySelector('.more-details').open = true;
     const slot = container.querySelector('.honors');
     Catalog.recognition(t.imdbID).then(groups => this.showHonors(slot, groups));

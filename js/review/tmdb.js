@@ -95,6 +95,23 @@ const TMDB = {
     };
   },
 
+  // The YouTube ID of a film or show's trailer, by IMDb ID, or ''
+  async trailer(imdbID) {
+    const entry = await this.find(imdbID);
+    if (!entry) return '';
+    const [media, id] = entry.tmdb.split(':');
+    return this.parseTrailer(await this.request(`/${media}/${encodeURIComponent(id)}/videos`));
+  },
+
+  // Trailers only (not teasers or clips), the studio's own before others',
+  // otherwise in TMDB's order. Untrusted: the ID has to look like YouTube's
+  parseTrailer(data) {
+    const trailers = (data && Array.isArray(data.results) ? data.results : [])
+      .filter(v => v && v.site === 'YouTube' && v.type === 'Trailer' && typeof v.key === 'string' && /^[\w-]{11}$/.test(v.key));
+    const best = trailers.find(v => v.official === true) || trailers[0];
+    return best ? best.key : '';
+  },
+
   // Who's in a film or show, by IMDb ID: [{ name, character }], billing
   // order, or [] if TMDB doesn't have it. Two requests, made on request only
   async cast(imdbID) {

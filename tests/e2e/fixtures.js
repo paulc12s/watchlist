@@ -58,12 +58,21 @@ async function serve(context) {
       return route.fulfill({ body: fs.readFileSync(file), contentType: TYPES[path.extname(file)] || 'application/octet-stream' });
     }
     if (url.hostname === 'www.omdbapi.com') return route.fulfill({ json: omdb(url) });
-    // Empty lists and no matches: enough for a device with a key
+    // TMDB knows the one film and its trailer
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === `/3/find/${FILM.imdbID}`) {
+      return route.fulfill({ json: { movie_results: [{ id: 42, title: FILM.Title, release_date: '2001-06-01' }], tv_results: [] } });
+    }
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42/videos') {
+      return route.fulfill({ json: { results: [{ site: 'YouTube', type: 'Trailer', official: true, key: 'trailer_042' }] } });
+    }
+    // Otherwise empty lists and no matches: enough for a device with a key
     if (url.hostname === 'api.themoviedb.org') return route.fulfill({ json: { results: [], total_pages: 1, movie_results: [], tv_results: [] } });
     if (url.hostname === 'www.wikidata.org' || url.hostname === 'en.wikipedia.org') return route.fulfill({ json: { search: [], query: { search: [] } } });
     if (/^(m\.media-amazon\.com|image\.tmdb\.org|i\.ytimg\.com|upload\.wikimedia\.org)$/.test(url.hostname)) {
       return route.fulfill({ body: PIXEL, contentType: 'image/png' });
     }
+    // Where links lead, in their own tabs
+    if (url.hostname === 'www.youtube.com' || url.hostname === 'www.google.com') return route.fulfill({ body: '', contentType: 'text/html' });
     return route.abort();
   });
 }

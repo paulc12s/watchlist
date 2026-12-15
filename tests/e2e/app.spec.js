@@ -82,3 +82,44 @@ test('changing the review order in settings keeps the sheet open and a typed key
   await page.locator('#settingsButton').click();
   await expect(page.locator('#settingsSheet [data-order="shuffled"]')).toHaveAttribute('aria-checked', 'true');
 });
+
+async function chooseTestfilm(page) {
+  await page.locator('#addButton').click();
+  await page.locator('#addSearch').fill('Testfilm');
+  await page.locator('#addResults .result', { hasText: FILM.Title }).first().click();
+  await expect(page.locator('#addChosen .trailer-link')).toBeVisible();
+}
+
+// Taps a link and returns where its new tab went
+async function follow(page, link) {
+  const [tab] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await tab.waitForLoadState();
+  const url = new URL(tab.url());
+  await tab.close();
+  return url;
+}
+
+test('add sheet: the poster opens a web search and Trailer a YouTube one, leaving the sheet as it was', async ({ app: page }) => {
+  await chooseTestfilm(page);
+  const web = await follow(page, page.locator('#addChosen .chosen-poster'));
+  expect(web.hostname).toBe('www.google.com');
+  expect(web.searchParams.get('q')).toBe('Testfilm 2001 movie');
+  const trailer = await follow(page, page.locator('#addChosen .trailer-link'));
+  expect(trailer.pathname).toBe('/results');
+  expect(trailer.searchParams.get('search_query')).toBe('Testfilm 2001 official trailer');
+  await expect(page.locator('#addToList')).toBeVisible();
+});
+
+test('with a TMDB key, Trailer opens the trailer itself, in the add sheet and the title\'s', async ({ app: page }) => {
+  await page.locator('#settingsButton').click();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await chooseTestfilm(page);
+  const direct = 'https://www.youtube.com/watch?v=trailer_042';
+  await expect(page.locator('#addChosen .trailer-link')).toHaveAttribute('href', direct);
+  expect((await follow(page, page.locator('#addChosen .trailer-link'))).href).toBe(direct);
+
+  await page.locator('#addToList').click();
+  await row(page, 'titleList', FILM.Title).locator('[data-action="open"]').click();
+  await expect(page.locator('#titleDetails .trailer-link')).toHaveAttribute('href', direct);
+});
