@@ -140,6 +140,11 @@ const TagInput = {
     return [...this.tags];
   },
 
+  // The same without touching the field: the chips and what's typed so far
+  pending() {
+    return [...this.tags, this.input.value.trim()].filter(Boolean);
+  },
+
   // Adds any tags from a list or comma-separated text, in their usual spelling
   add(value) {
     for (const tag of Title.parseTags(value)) {

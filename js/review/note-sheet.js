@@ -6,20 +6,22 @@
 
 const NoteSheet = {
   els: {},
-  // The title the open note is for
+  // The title the open note is for, and the note as it was
   info: null,
+  opened: '',
 
   init() {
     ['noteSheet', 'noteFilm', 'noteText', 'noteSave'].forEach(id => { this.els[id] = document.getElementById(id); });
     this.els.noteSave.addEventListener('click', () => this.save());
+    Dialogs.guard(this.els.noteSheet, () => this.els.noteText.value.trim() !== this.opened.trim());
   },
-
 
   open(info) {
     const entry = Ratings.get(info.imdbID);
     this.info = info;
     this.els.noteFilm.textContent = `${info.title}${info.year ? ` (${info.year})` : ''}`;
-    this.els.noteText.value = entry ? entry.review : '';
+    this.opened = entry ? entry.review : '';
+    this.els.noteText.value = this.opened;
     this.els.noteSheet.showModal();
     this.els.noteText.focus();
   },

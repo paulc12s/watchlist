@@ -95,7 +95,7 @@ function loadVersionCheck({ running = 'abc1234', deployed = 'abc1234', search = 
     encodeURIComponent,
     sessionStorage: { getItem: k => session[k] ?? null, setItem: (k, v) => { session[k] = v; } },
     location: { pathname: '/app.html', search, replace: url => events.push(`replace ${url}`) },
-    document: { visibilityState: 'visible', addEventListener: (name, fn) => { listeners[name] = fn; } },
+    document: { visibilityState: 'visible', querySelector: () => context.sheet || null, addEventListener: (name, fn) => { listeners[name] = fn; } },
     window: { addEventListener: (name, fn) => { listeners[name] = fn; } },
     fetch: async (url, options) => {
       events.push(`fetch ${url} ${options.cache}`);
@@ -115,6 +115,19 @@ test('version check: a new deploy reloads the page once, after everything is sav
   events.length = 0;
   await VersionCheck.run();
   assert.deepEqual(events, ['fetch version.json no-store'], 'a stubborn cache can’t make it reload in a loop');
+});
+
+test('version check: a reload waits for an open sheet to close, so nothing typed in it is lost', async () => {
+  const { VersionCheck, events, listeners, context } = loadVersionCheck({ deployed: 'def5678' });
+  const reloads = () => events.filter(event => event.startsWith('replace')).length;
+  context.sheet = {};
+  await VersionCheck.run();
+  await VersionCheck.run();
+  assert.equal(reloads(), 0);
+  context.sheet = null;
+  listeners.close();
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(reloads(), 1);
 });
 
 test('version check: nothing happens when up to date, offline, or run straight from the branch', async () => {

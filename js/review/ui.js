@@ -200,6 +200,8 @@ const ReviewUI = {
     const film = info || basics;
     const entry = info ? Ratings.get(info.imdbID) : null;
     const stars = entry ? entry.stars : 0;
+    // Yours first: it may have replaced one that's gone (js/posters.js)
+    const poster = info ? Posters.usable(entry && entry.poster, info.poster) : '';
     const meta = [film.year, info && info.runtime, film.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
     const credit = info && info.type === 'series' ? 'Created by' : 'Dir.';
     const people = info ? [info.director && `${credit} ${info.director}`, info.actors].filter(Boolean).join(' · ') : '';
@@ -213,8 +215,8 @@ const ReviewUI = {
 
     this.els.card.className = `card${info ? '' : ' loading'}`;
     this.els.card.innerHTML = html`
-      ${info && Posters.usable(info.poster)
-        ? html`<img class="poster" src="${info.poster}" alt="" draggable="false" data-card="${film.title}">`
+      ${poster
+        ? html`<img class="poster" src="${poster}" alt="" draggable="false" data-card="${film.title}">`
         : html`<div class="poster placeholder"><span>${film.title}</span></div>`}
       <div class="stamp stamp-up">${icon('thumb-up')}<span>Like</span></div>
       <div class="stamp stamp-down">${icon('thumb-down')}<span>Nope</span></div>

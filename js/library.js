@@ -121,13 +121,16 @@ const Library = {
   },
 
   // Creates the title from looked-up details on first touch, then applies
-  // changes. Fresh details win over the stored ones, but blanks don't erase them.
+  // changes. Fresh details win over the stored ones, but blanks don't erase
+  // them, and a poster the title already has stays: it may be a replacement
+  // for the very one these details still give (js/posters.js).
   upsert(details, changes = {}) {
     const fields = ['imdbID', 'title', 'year', 'genres', 'director', 'actors', 'plot', 'poster', 'imdbRating', 'rated', 'rottenTomatoes', 'type', 'tmdbId'];
     const fresh = Object.fromEntries(fields
       .filter(field => details[field] !== undefined && details[field] !== null && String(details[field]).length)
       .map(field => [field, details[field]]));
     const existing = this.find(fresh);
+    if (existing && existing.poster) delete fresh.poster;
     if (existing) return this.change(existing, { ...fresh, ...changes });
     return this.add({ ...fresh, ...changes }).title || null;
   },
