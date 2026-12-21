@@ -141,6 +141,21 @@ test('merge: a copy without dates (an old file) only fills blanks', () => {
   assert.equal(result.updatedDate, MID, 'merging is not an edit');
 });
 
+test('merge: a dated copy beats an undated one here, which only fills its blanks', () => {
+  const local = { title: 'A', imdbID: 'tt0000001', want: true, verdict: 'up', stars: 4, rewatch: true, review: 'my note', platform: 'Hulu', tag: 'mine' };
+  const result = merged(local, { title: 'A', imdbID: 'tt0000001', want: false, verdict: 'down', stars: 0, rewatch: false, review: '',
+    platform: 'Netflix', tags: [], reviewDate: MID, updatedDate: MID });
+  assert.deepEqual([result.verdict, result.platform, result.want], ['down', 'Netflix', false], 'the dated copy wins');
+  assert.deepEqual([result.stars, result.rewatch], [0, false], 'stars given with the other thumb go with it');
+  assert.deepEqual([result.review, result.tags], ['my note', ['mine']], 'blanks are filled, not wiped');
+  assert.deepEqual([result.reviewDate, result.updatedDate], [MID, MID]);
+
+  const same = merged(local, { title: 'A', imdbID: 'tt0000001', want: false, verdict: 'up', stars: 0, reviewDate: MID, updatedDate: MID });
+  assert.deepEqual([same.verdict, same.stars], ['up', 4], 'the same thumb keeps its stars');
+  const skipped = merged({ title: 'A', imdbID: 'tt0000001' }, { title: 'A', imdbID: 'tt0000001', verdict: 'skip', updatedDate: MID });
+  assert.equal(skipped.verdict, 'skip');
+});
+
 test('merge: fields a file doesn’t carry are kept, even when it is newer', () => {
   // Early ratings backups had no tag, platform or priority
   const result = merged(
@@ -567,8 +582,15 @@ test('titles from the retired pages: read from their databases and merged in; a 
   Library.load([{ title: 'Already here', imdbID: 'tt0000003', want: true }]);
 
   assert.equal(await OldPages.count(), 2, 'the old watchlist format and the newer one are both read');
+  Store.blocked = 'another tab saves';
+  await assert.rejects(OldPages.bringIn(), /another tab saves/, 'refused while nothing can be saved');
+  assert.equal(Library.all().length, 1);
+  Store.blocked = '';
+  const snapshots = [];
+  Library.keepSnapshot = (reason, before) => snapshots.push(JSON.parse(before).map(t => t.title));
   const result = await OldPages.bringIn();
   assert.deepEqual({ ...result }, { added: 2, updated: 0, unchanged: 0 });
+  assert.deepEqual(snapshots, [['Already here']], 'one undo takes both pages’ titles back out');
   assert.equal(Library.all().length, 3);
   assert.equal((await OldPages.bringIn()).unchanged, 2, 'bringing them in again changes nothing');
 

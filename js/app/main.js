@@ -55,7 +55,12 @@ const Main = {
 
     await ItemManager.load(CONFIG.STORAGE.APP);
     this.checkBackup();
-    await ReviewApp.loadPrefs();
+    try {
+      await ReviewApp.loadPrefs();
+    } catch (error) {
+      // The lists still work without them; review mode reads them again
+      console.error('Could not load the review preferences:', error);
+    }
     TitleSearch.init();
     Posters.sweep();
     SettingsUI.offerOldPages();

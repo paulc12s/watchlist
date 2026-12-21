@@ -482,6 +482,16 @@ test('card thumbs: a thumb marks watched; tapping the shown thumb puts it back o
   assert.deepEqual(plain([a.want, a.verdict]), [false, 'up']);
 });
 
+test('tapping the shown thumb unrates a title with stars and a rewatch flag too; undo brings them back', () => {
+  const { ItemManager, UndoManager, Library } = withTitles([{ id: 'a', title: 'A', want: false, verdict: 'up', stars: 4, rewatch: true, review: 'note' }]);
+  const a = Library.get('a');
+  const now = () => plain([a.want, a.verdict, a.stars, a.rewatch, a.review]);
+  ItemManager.rate('a', 'up');
+  assert.deepEqual(now(), [true, '', 0, false, 'note']);
+  UndoManager.undo();
+  assert.deepEqual(now(), [false, 'up', 4, true, 'note']);
+});
+
 test('❤️ means watched, 👍 and five stars; tapping it again leaves just the 👍', () => {
   const app = withTitles([{ id: 'a', title: 'A', want: true, stars: 3 }, { id: 'b', title: 'B', want: false, verdict: 'up' }]);
   const { ItemManager, UndoManager, Library, state } = app;

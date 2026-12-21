@@ -41,6 +41,38 @@ test('rating a title in its sheet moves it to Rated', async ({ app: page }) => {
   await expect(row(page, 'ratedList', 'Seen it')).toBeVisible();
 });
 
+test('tapping Loved again in the sheet takes the rating back', async ({ app: page }) => {
+  await addByHand(page, 'Not so sure');
+  const open = panel => row(page, panel, 'Not so sure').locator('.row-main').click();
+  await open('titleList');
+  await page.locator('#titleThumbs [data-thumb="love"]').click();
+  await page.locator('#titleSave').click();
+  await page.locator('.mode-switch [data-mode="rated"]').click();
+  await open('ratedList');
+  await page.locator('#titleThumbs [data-thumb="love"]').click();
+  await page.locator('#titleSave').click();
+  await expect(row(page, 'ratedList', 'Not so sure')).toHaveCount(0);
+  await page.locator('.mode-switch [data-mode="watchlist"]').click();
+  await open('titleList');
+  await expect(page.locator('#titleThumbs [aria-checked="true"]')).toHaveCount(0);
+  await expect(page.locator('#titleStars .filled')).toHaveCount(0);
+});
+
+test('a database that won’t open: the page says so, and every mode still works', async ({ app: page, errors }) => {
+  await page.addInitScript(() => {
+    IDBFactory.prototype.open = () => { throw new Error('no database'); };
+  });
+  await page.reload();
+  await expect(page.locator('.save-banner')).toContainText('couldn’t be loaded');
+  await expect(page.locator('#titleList')).toContainText('Nothing to watch yet');
+  await page.locator('.mode-switch [data-mode="review"]').click();
+  await expect(page.locator('#card .title')).toBeVisible();
+  await expect(page.locator('#categoryName')).not.toHaveText('Loading…');
+  // The failure to load is logged, and nothing else goes wrong
+  expect(errors.filter(error => !/Load error/.test(error))).toEqual([]);
+  errors.length = 0;
+});
+
 test('search finds a film; more details open on request and saving still works', async ({ app: page }) => {
   await page.locator('#addButton').click();
   await page.locator('#addSearch').fill('Testfilm');

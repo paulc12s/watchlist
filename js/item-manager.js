@@ -63,7 +63,7 @@ const ItemManager = {
     if (!item || (thumb !== 'up' && thumb !== 'down')) return;
     const previous = { ...item };
     const unrate = !item.want && Title.thumb(item) === thumb;
-    Library.change(item, unrate ? { verdict: '', want: true } : { verdict: thumb, want: false });
+    Library.change(item, unrate ? { ...Title.UNRATED, want: true } : { verdict: thumb, want: false });
     UI.render();
     UndoManager.push(unrate ? 'Back on the list to watch' : `Watched: ${thumb === 'up' ? '👍' : '👎'}`,
       { type: 'edit', data: { id, previous } });

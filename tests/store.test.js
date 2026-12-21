@@ -238,3 +238,11 @@ test('small records: each saved under its own key, read back by prefix, moved an
   assert.equal(await Store.batch({ put: [['info:tt0000004', {}]], remove: ['info:tt0000002'] }), false, 'a failed batch stores none of it');
   assert.deepEqual((await Store.loadAll('info:')).map(([key]) => key), ['info:tt0000002', 'info:tt0000003']);
 });
+
+test('a database that never opened reads as empty once saving is stopped, and as an error before', async () => {
+  const Store = loadStore(fakeIndexedDB(), sharedLocalStorage());
+  await assert.rejects(Store.load('prefs'));
+  Store.block('could not load');
+  assert.equal(await Store.load('prefs'), undefined);
+  assert.equal((await Store.loadAll('info:')).length, 0);
+});

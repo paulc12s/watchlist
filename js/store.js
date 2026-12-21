@@ -126,8 +126,15 @@ const Store = {
     });
   },
 
+  // The database never opened and saving is stopped (Library.loadFailed): there
+  // is nothing to read, and the page carries on as if nothing were stored
+  unopened() {
+    return !this.db && Boolean(this.blocked);
+  },
+
   // A value, and its revision with it, so a later save knows what it replaces
   async load(key) {
+    if (this.unopened()) return undefined;
     const [value, revision] = await this.run('readonly', store => [store.get(key), store.get(this.revisionKey(key))]);
     this.revisions.set(key, typeof revision === 'string' ? revision : '');
     return value;
@@ -136,6 +143,7 @@ const Store = {
   // Every record whose key starts with prefix, as [[key, value]]. For data
   // kept as one small record each (saved with scheduleSave under its own key)
   async loadAll(prefix) {
+    if (this.unopened()) return [];
     const range = IDBKeyRange.bound(prefix, `${prefix}\uffff`);
     const [keys, values] = await this.run('readonly', store => [store.getAllKeys(range), store.getAll(range)]);
     return keys.map((key, at) => [key, values[at]]);

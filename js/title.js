@@ -92,6 +92,10 @@ const Title = {
     return { up: 'Liked', down: 'Not for me', pass: 'Not interested', skip: 'Skipped' }[t.verdict] || (t.want ? 'On your list' : '');
   },
 
+  // Taking a rating back: stars and the rewatch flag go with the thumb, as
+  // either one alone means seen (sanitize would give the thumb back)
+  UNRATED: { verdict: '', stars: 0, rewatch: false },
+
   // ❤️ is shorthand for five stars: seen, and loved
   LOVED_STARS: 5,
   isLoved(t) {
@@ -223,13 +227,13 @@ const Title = {
   // - Your review (thumb, stars, notes, rewatch) comes from whichever copy was
   //   reviewed more recently; everything else from whichever changed more
   //   recently. A copy with no date (files from before dates were kept) never
-  //   wins: it only fills in what's blank here.
+  //   wins, whichever side it's on: it only fills in what the other leaves blank.
   // - A file never removes a title, and fields a file doesn't carry are kept.
   // - Merging isn't an edit: the result keeps the newer of the two dates.
   merge(local, incoming, raw) {
     const supplied = this.suppliedFields(raw);
     const result = { ...local };
-    const newer = (a, b) => Boolean(a && b && a > b);
+    const newer = (a, b) => Boolean(a && (!b || a > b));
     const reviewWins = newer(incoming.reviewDate, local.reviewDate);
     const restWins = newer(incoming.updatedDate, local.updatedDate);
 
@@ -239,10 +243,18 @@ const Title = {
       if (field === 'id' || field === 'reviewDate' || field === 'updatedDate' || !supplied.has(field)) continue;
       const isReview = this.REVIEW_FIELDS.includes(field) && (field !== 'verdict' || verdictIsReview);
       if (isReview ? reviewWins : restWins) {
-        result[field] = incoming[field];
+        // An undated copy here loses, but still fills the winner's blanks
+        const undated = isReview ? !local.reviewDate : !local.updatedDate;
+        if (!undated || !this.leavesBlank(field, incoming)) result[field] = incoming[field];
       } else if (this.isBlank(field, local) && !this.isBlank(field, incoming)) {
         result[field] = incoming[field];
       }
+    }
+    // Stars and a rewatch flag kept from an undated copy went with its thumb:
+    // they don't carry over to a different one
+    if (reviewWins && !local.reviewDate && this.isSeen(local) && result.verdict !== local.verdict) {
+      result.stars = incoming.stars;
+      result.rewatch = incoming.rewatch;
     }
     // Filling in "want to watch" only applies to titles you haven't seen
     if (!restWins && !local.want && this.isSeen(local)) result.want = false;
@@ -254,6 +266,14 @@ const Title = {
     result.updatedDate = [local.updatedDate, incoming.updatedDate].sort().pop() || '';
 
     return JSON.stringify(result) === JSON.stringify(local) ? null : result;
+  },
+
+  // Whether a winning copy says nothing about a field, so an undated copy's
+  // value stays. Off the list is an answer, and so is a skip
+  leavesBlank(field, t) {
+    if (field === 'want') return false;
+    if (field === 'verdict') return !t.verdict;
+    return this.isBlank(field, t);
   },
 
   isBlank(field, t) {
