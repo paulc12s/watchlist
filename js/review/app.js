@@ -53,6 +53,9 @@ const ReviewApp = {
       Feed.order = prefs && REVIEW.ORDERS.includes(prefs.order) ? prefs.order : 'ranked';
       TMDB.key = prefs && typeof prefs.tmdbKey === 'string' ? prefs.tmdbKey : '';
       this.savedCategoryId = prefs && typeof prefs.categoryId === 'string' ? prefs.categoryId : '';
+    }).catch(error => {
+      this.prefsLoaded = null; // Read again next time
+      throw error;
     });
     return this.prefsLoaded;
   },

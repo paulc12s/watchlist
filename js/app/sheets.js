@@ -430,7 +430,7 @@ const UI = {
       // Loved is 👍 with five stars; leaving it drops the five stars
       if (loved && choice !== 'love') draft.stars = 0;
       if (choice === current) {
-        draft.verdict = '';
+        Object.assign(draft, Title.UNRATED);
       } else {
         draft.verdict = choice === 'love' ? 'up' : choice;
         if (choice === 'love') draft.stars = Title.LOVED_STARS;

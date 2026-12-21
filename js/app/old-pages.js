@@ -45,7 +45,7 @@ const OldPages = {
         };
         store.transaction.onerror = () => resolve([]);
       };
-    });
+    }).catch(() => []); // A browser that refuses storage outright throws
   },
 
   // How many titles the old pages hold between them
@@ -54,15 +54,12 @@ const OldPages = {
     return lists.reduce((total, list) => total + list.length, 0);
   },
 
-  // Merges both pages' titles in; returns { added, updated, unchanged }
+  // Merges both pages' titles in, as one import so one undo takes them all
+  // back out; returns { added, updated, unchanged }
   async bringIn() {
-    const total = { added: 0, updated: 0, unchanged: 0 };
-    for (const source of this.SOURCES) {
-      const records = await this.read(source);
-      if (!records.length) continue;
-      const result = Library.import(records);
-      for (const key of Object.keys(total)) total[key] += result[key];
-    }
-    return total;
+    // Otherwise they'd look brought in, and be gone on the next visit
+    if (Store.blocked) throw new Error(`Nothing can be saved right now. ${Store.blocked}`);
+    const records = (await Promise.all(this.SOURCES.map(source => this.read(source)))).flat();
+    return records.length ? Library.import(records) : { added: 0, updated: 0, unchanged: 0 };
   }
 };
