@@ -91,3 +91,35 @@ test('theme, appearance and cleanup', async ({ app: page }) => {
   await expect(page.locator('#cleanupReport')).toContainText('matching what you see');
   await expect(toast(page)).toHaveClass(/show/);
 });
+
+test('export leaves API keys out unless asked, and asks afresh each time', async ({ app: page }, testInfo) => {
+  await openSettings(page);
+  await page.locator('#omdbKey').fill('1a2b3c4d');
+  await page.locator('#omdbSave').click();
+  await expect(toast(page)).toContainText('OMDb key saved');
+
+  const exported = async name => {
+    const [download] = await Promise.all([page.waitForEvent('download'), page.locator('#exportBackup').click()]);
+    const file = testInfo.outputPath(name);
+    await download.saveAs(file);
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  };
+  await openSettings(page);
+  await expect(page.locator('#includeKeys')).not.toBeChecked();
+  const plain = await exported('plain.json');
+  expect(plain.settings.theme).toBeTruthy();
+  expect(JSON.stringify(plain)).not.toContain('1a2b3c4d');
+
+  await page.locator('#includeKeys').check();
+  expect((await exported('keys.json')).settings.omdbKey).toBe('1a2b3c4d');
+
+  await page.locator('#settingsSheet [data-close]').click();
+  await openSettings(page);
+  await expect(page.locator('#includeKeys')).not.toBeChecked();
+
+  // No settings, no keys
+  await page.locator('#includeKeys').check();
+  await page.locator('#includeSettings').uncheck();
+  await expect(page.locator('#includeKeys')).toBeDisabled();
+  expect((await exported('titles.json')).settings).toBeUndefined();
+});

@@ -1,5 +1,6 @@
-# Opens a PR when a GitHub Action used by the workflows has a new version.
-# The Actions are pinned to commit SHAs, so this is how updates arrive.
+# Opens a PR when a GitHub Action used by the workflows, or an npm package used
+# by the browser tests, has a new version. The Actions are pinned to commit SHAs
+# and the packages by package-lock.json, so this is how updates arrive.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -8,4 +9,11 @@ updates:
       interval: weekly
     groups:
       actions:
+        patterns: ["*"]
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
         patterns: ["*"]
