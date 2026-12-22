@@ -16,7 +16,7 @@ const SettingsUI = {
   init() {
     const ids = ['settingsButton', 'settingsSheet', 'exportBackup', 'importButton', 'importFile', 'importError', 'exportAI',
       'tmdbKey', 'tmdbSave', 'omdbKey', 'omdbSave', 'omdbError', 'paletteChoice', 'schemeChoice', 'iconChoice',
-      'includeSettings', 'backupStatus', 'restoreSnapshot', 'runCleanup', 'cleanupReport', 'oldPages', 'bringIn'];
+      'includeSettings', 'includeKeys', 'backupStatus', 'restoreSnapshot', 'runCleanup', 'cleanupReport', 'oldPages', 'bringIn'];
     ids.forEach(id => { this.els[id] = document.getElementById(id); });
     const els = this.els;
 
@@ -36,6 +36,8 @@ const SettingsUI = {
     els.omdbKey.value = OMDb.personalKey;
     els.omdbError.hidden = true;
     els.importError.hidden = true;
+    // Asked for each time, so one export with keys doesn't lead to another
+    els.includeKeys.checked = false;
     this.showBackup();
     if (!els.settingsSheet.open) els.settingsSheet.showModal();
   },
@@ -59,10 +61,14 @@ const SettingsUI = {
   bindBackup() {
     const els = this.els;
     els.includeSettings.checked = AppSettings.included();
-    els.includeSettings.addEventListener('change', () => AppSettings.setIncluded(els.includeSettings.checked));
+    els.includeSettings.addEventListener('change', () => {
+      AppSettings.setIncluded(els.includeSettings.checked);
+      this.showKeyChoice();
+    });
+    this.showKeyChoice();
 
     els.exportBackup.addEventListener('click', () => {
-      const extra = AppSettings.included() ? { settings: AppSettings.collect() } : {};
+      const extra = AppSettings.included() ? { settings: AppSettings.collect({ keys: els.includeKeys.checked }) } : {};
       this.download(Library.fileName('watchlist'), Library.exportText('app', extra));
       Backup.noteExport();
       this.showBackup();
@@ -97,6 +103,13 @@ const SettingsUI = {
     });
 
     els.restoreSnapshot.addEventListener('click', () => this.restoreSnapshot());
+  },
+
+  // The keys travel with the settings, so there's no choice to make without them
+  showKeyChoice() {
+    const { includeSettings, includeKeys } = this.els;
+    includeKeys.disabled = !includeSettings.checked;
+    if (includeKeys.disabled) includeKeys.checked = false;
   },
 
   // When you last exported, and the way back from the last import, cleanup

@@ -42,6 +42,26 @@ test('every page’s local scripts, stylesheets and icons exist, and the deploy 
   }
 });
 
+test('the deploy publishes everything the pages load, and only after every test', () => {
+  const workflow = fs.readFileSync(path.join(root, '.github/workflows/pages.yml'), 'utf8');
+  assert.match(workflow, /tests:\n\s+uses: \.\/\.github\/workflows\/tests\.yml/);
+  assert.match(workflow, /deploy:\n\s+needs: tests\n/);
+  const copied = workflow.match(/cp -R (.+) _site\//)[1].split(' ');
+  const published = file => copied.includes(file.split('/')[0]) || (!file.includes('/') && copied.includes(`*${path.extname(file)}`));
+  const needed = ['version.json'];
+  for (const page of fs.readdirSync(root).filter(f => f.endsWith('.html'))) {
+    const source = fs.readFileSync(path.join(root, page), 'utf8');
+    needed.push(page, ...[...source.matchAll(/(?:src|href)="([^"#:?]+\.\w+)(?:\?[^"]*)?"/g)].map(m => m[1]));
+  }
+  // Files fetched by address: 'data/categories.json'
+  const config = fs.readFileSync(path.join(root, 'js/review/config.js'), 'utf8');
+  needed.push(...[...config.matchAll(/'([\w/-]+\.json)'/g)].map(m => m[1]));
+  assert.ok(needed.includes('data/categories.json') && needed.includes('js/app/main.js'));
+  assert.deepEqual(needed.filter(file => !published(file)), [], 'add these to the cp in pages.yml');
+  for (const file of copied.filter(f => !f.startsWith('*'))) assert.ok(fs.existsSync(path.join(root, file)), `${file} doesn't exist`);
+  for (const dir of ['tests', 'tools', 'node_modules']) assert.ok(!copied.includes(dir), dir);
+});
+
 test('the retired pages and the front door forward to the app, so old bookmarks and home-screen icons work', () => {
   const pages = fs.readdirSync(root).filter(f => f.endsWith('.html'));
   assert.deepEqual(pages.sort(), ['app.html', 'batch-upload.html', 'index.html', 'ratings.html', 'watchlist.html']);

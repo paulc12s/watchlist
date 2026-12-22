@@ -10,9 +10,11 @@
 //   watchlistSort, ratedSort           the order of Watchlist's Watched... and Rated lists
 //   reviewOrder, reviewList            review mode's order and the list it opens on
 //   tmdbKey                            the TMDB key for TV
-//   omdbKey                            your own OMDb key, if you added one (with
-//                                      either key the file holds a credential:
-//                                      keep it private)
+//   omdbKey                            your own OMDb key, if you added one
+//
+// The two keys are credentials, so a file only gets them when Settings →
+// Include API keys is ticked for that export; otherwise a backup is safe to
+// share. A file that has them (older exports always did) still imports them.
 //
 // A file is untrusted. Only these names are read, each checked on its own
 // against what it may be (a known choice, or a key's exact shape); anything
@@ -79,8 +81,9 @@ const AppSettings = {
     return { settings, skipped };
   },
 
-  // This device's settings, for the export file
-  collect() {
+  // This device's settings, for the export file. keys: whether to add the
+  // TMDB and OMDb keys, which only a person asking for them should
+  collect({ keys = false } = {}) {
     const settings = {
       theme: Palette.get(),
       appearance: Appearance.get(),
@@ -89,8 +92,8 @@ const AppSettings = {
       ratedSort: state.rated.sort,
       reviewOrder: Feed.order,
       reviewList: Feed.categoryId || ReviewApp.savedCategoryId || undefined,
-      tmdbKey: TMDB.key || undefined,
-      omdbKey: OMDb.personalKey || undefined
+      tmdbKey: (keys && TMDB.key) || undefined,
+      omdbKey: (keys && OMDb.personalKey) || undefined
     };
     // Only what would pass on the way back in
     return this.clean(settings).settings;

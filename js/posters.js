@@ -27,7 +27,10 @@ const Posters = {
   asked: new Set(),
   // Images that failed this visit: redrawing a list goes straight to the card,
   // without asking for them again. Saved addresses stay, as the failure may pass
+  // (see online)
   broken: new Set(),
+  // What each failed image was replaced with: [{ card, img }]
+  replaced: [],
   // What lookup found, by IMDb ID or TMDB key
   pictures: new Map(),
   lookups: new Map(),
@@ -36,12 +39,33 @@ const Posters = {
   // (js/app/main.js), so this file needn't know how any view is drawn:
   //   searchRowFailed()   a search result's picture failed to load
   //   listRowFailed(key)  a whole-list row's picture failed to load
-  //   picturesChanged()   lookups were reset (a new TMDB key): redraw
+  //   picturesChanged()   pictures may be there now (a new TMDB key, or back online): redraw
   on: { searchRowFailed() {}, listRowFailed() {}, picturesChanged() {} },
 
   // Image errors don't bubble, but they can be caught on the way down
   init() {
     document.addEventListener('error', event => this.failed(event.target), true);
+    window.addEventListener('online', () => this.online());
+  },
+
+  // Back online: what failed may only have failed for want of a connection, so
+  // everything gets another try. One that's really gone fails again, once
+  online() {
+    this.broken.clear();
+    this.asked.clear();
+    // Lookups that found nothing; the pictures found are kept
+    for (const id of [...this.lookups.keys()]) {
+      if (this.pictures.get(id)) continue;
+      this.lookups.delete(id);
+      this.pictures.delete(id);
+    }
+    // Put back where they were, as a list keeps the elements of rows that
+    // haven't changed (js/dom.js). A copy, since a failed image won't reload
+    const replaced = this.replaced;
+    this.replaced = [];
+    for (const { card, img } of replaced) card.replaceWith(img.cloneNode());
+    this.on.picturesChanged();
+    this.sweep();
   },
 
   failed(img) {
@@ -51,7 +75,9 @@ const Posters = {
     const row = img.closest('[data-id]');
     const result = img.closest('.result');
     const listed = img.closest('[data-list-key]');
-    img.replaceWith(this.standIn(img));
+    const card = this.standIn(img);
+    img.replaceWith(card);
+    this.replaced.push({ card, img });
     if (row) this.repair(Library.get(row.dataset.id));
     if (result) this.on.searchRowFailed();
     if (listed) this.on.listRowFailed(listed.dataset.listKey);

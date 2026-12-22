@@ -1,4 +1,6 @@
-# Tests, stamps the commit hash into the app, and publishes to GitHub Pages.
+# Runs every test (tests.yml, browser tests included), and if they pass, copies
+# the files the app needs, stamps the commit hash into them, and publishes to
+# GitHub Pages.
 # The stamp lets installed copies (e.g. iOS home-screen apps) notice a new
 # deploy and reload; see js/version-check.js.
 #
@@ -15,16 +17,23 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
+    # Only this job can publish; the tests, which install npm packages, can't
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,14 +42,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Run tests
-        run: node --test tests/*.test.js
+      # Only what the pages load: not the tests, tools or notes. A new top-level
+      # file or folder the app needs goes here (tests/project.test.js checks)
+      - name: Gather the site
+        run: |
+          mkdir _site
+          cp -R *.html *.css js data icons version.json LICENSE LICENSE-lucide _site/
 
       - name: Stamp version
+        working-directory: _site
         run: |
           VERSION="${GITHUB_SHA::7}"
           sed -i "s/__APP_VERSION__/$VERSION/g" app.html batch-upload.html js/config.js version.json
-          if grep -rl "__APP_VERSION__" --include='*.html' --include='*.js' --include='*.json' . | grep -v '^./tests/'; then
+          if grep -rl "__APP_VERSION__" --include='*.html' --include='*.js' --include='*.json' .; then
             echo "Unstamped files remain" && exit 1
           fi
 
@@ -48,7 +62,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
-          path: .
+          path: _site
 
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

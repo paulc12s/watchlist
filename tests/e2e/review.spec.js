@@ -108,3 +108,19 @@ test('the whole list: a row deals its title, and a poster that fails is looked u
   expect(title.length).toBeGreaterThan(0);
   expect(key).toBe('tt0110912');
 });
+
+test('posters that failed while offline come back with the connection', async ({ app: page }) => {
+  page.expectFailedLoads = true;
+  const posters = 'https://m.media-amazon.com/**';
+  await page.route(posters, route => route.abort('internetdisconnected'));
+  await openReview(page);
+  await page.locator('#viewList').click();
+  const second = page.locator('#listRows [data-list-key]').nth(1);
+  await expect(second.locator('span.thumb')).toBeVisible();
+  await expect(second.locator('img')).toHaveCount(0);
+
+  await page.unroute(posters);
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(second.locator('img')).toBeVisible();
+  await expect.poll(() => second.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+});

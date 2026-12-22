@@ -112,7 +112,7 @@ test('settings: collect writes only what would pass on the way back in', () => {
   const app = loadSettings();
   app.TMDB.key = 'not a real key';
   app.Feed.categoryId = 'popular';
-  const settings = plain(app.AppSettings.collect());
+  const settings = plain(app.AppSettings.collect({ keys: true }));
   assert.deepEqual(settings, {
     theme: 'basic', appearance: 'auto', appIcon: 'mono', watchlistSort: 'recent', ratedSort: 'rating',
     reviewOrder: 'ranked', reviewList: 'popular'
@@ -145,7 +145,19 @@ test('settings: an OMDb key comes in only in its exact shape, and a file without
   assert.equal(app.OMDb.personalKey, 'aaaabbbb');
   app.AppSettings.apply({ omdbKey: 'ccccdddd' });
   assert.equal(app.OMDb.personalKey, 'ccccdddd');
-  assert.equal(plain(app.AppSettings.collect()).omdbKey, 'ccccdddd', 'exported');
+  assert.equal(plain(app.AppSettings.collect({ keys: true })).omdbKey, 'ccccdddd', 'exported when asked for');
+});
+
+test('settings: keys are left out of an export unless asked for', () => {
+  const app = loadSettings();
+  app.TMDB.key = V3;
+  app.OMDb.personalKey = 'ccccdddd';
+  const without = plain(app.AppSettings.collect());
+  assert.equal(without.theme, 'basic', 'the other settings are there');
+  assert.ok(!('tmdbKey' in without) && !('omdbKey' in without));
+  const withKeys = plain(app.AppSettings.collect({ keys: true }));
+  assert.equal(withKeys.tmdbKey, V3);
+  assert.equal(withKeys.omdbKey, 'ccccdddd');
 });
 
 // A chosen file, as the import reads it
