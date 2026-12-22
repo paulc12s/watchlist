@@ -5,7 +5,8 @@
 // iOS home-screen apps often resume a page from memory instead of reloading
 // it, so a deploy can go unnoticed for days. On launch and whenever the app
 // returns to the foreground, compare the running version with the deployed
-// version.json and reload if they differ.
+// version.json and reload if they differ. Not while a sheet is open, though:
+// what's typed in it would be lost, so the reload waits until it closes.
 //
 // The deploy workflow (.github/workflows/pages.yml) replaces the version placeholder
 // with the commit hash in CONFIG, version.json and the asset URLs.
@@ -38,6 +39,21 @@ const VersionCheck = {
     this.run();
   },
 
+  // Whether a sheet is open; if so, checks again once it closes
+  waiting: false,
+  waitForSheet() {
+    if (!document.querySelector('dialog[open]')) return false;
+    if (!this.waiting) {
+      this.waiting = true;
+      // close doesn't bubble, but it can be caught on the way down
+      document.addEventListener('close', () => {
+        this.waiting = false;
+        this.run();
+      }, { capture: true, once: true });
+    }
+    return true;
+  },
+
   async run() {
     if (!this.isStamped()) return;
 
@@ -55,12 +71,13 @@ const VersionCheck = {
     // Reload at most once per version so a stubborn cache can't cause a loop
     try {
       if (sessionStorage.getItem(this.reloadKey()) === latest) return;
+      // Saved first, so nothing comes between looking for a sheet and reloading
+      await Store.flush();
+      if (this.waitForSheet()) return;
       sessionStorage.setItem(this.reloadKey(), latest);
     } catch (error) {
       return;
     }
-
-    await Store.flush();
 
     // A new query string bypasses any cached copy of the page; the page's
     // versioned script and style URLs then pull fresh assets

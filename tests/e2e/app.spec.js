@@ -41,6 +41,52 @@ test('rating a title in its sheet moves it to Rated', async ({ app: page }) => {
   await expect(row(page, 'ratedList', 'Seen it')).toBeVisible();
 });
 
+test('closing a title\'s sheet asks before losing changes, and doesn\'t when there are none', async ({ app: page }) => {
+  await addByHand(page, 'Noted');
+  const asked = [];
+  let answer = false;
+  page.on('dialog', dialog => {
+    asked.push(dialog.message());
+    return answer ? dialog.accept() : dialog.dismiss();
+  });
+  const sheet = page.locator('#titleSheet');
+  const open = () => row(page, 'titleList', 'Noted').locator('.row-main').click();
+  await open();
+  await page.mouse.click(5, 5);
+  await expect(sheet).not.toBeVisible();
+  expect(asked).toEqual([]);
+
+  await open();
+  await page.locator('#titleNotes').fill('Half a thought');
+  await page.mouse.click(5, 5);
+  await expect.poll(() => asked.length).toBe(1);
+  await page.locator('#titleSheet [data-close]').click();
+  await expect.poll(() => asked.length).toBe(2);
+  await page.locator('#titleNotes').press('Escape');
+  await expect.poll(() => asked.length).toBe(3);
+  await expect(sheet).toBeVisible();
+  await expect(page.locator('#titleNotes')).toHaveValue('Half a thought');
+
+  // Dragging from the text to outside the sheet isn't a tap on the backdrop
+  const box = await page.locator('#titleNotes').boundingBox();
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await expect(sheet).toBeVisible();
+  expect(asked.length).toBe(3);
+
+  answer = true;
+  await page.locator('#titleSheet [data-close]').click();
+  await expect(sheet).not.toBeVisible();
+  await open();
+  await expect(page.locator('#titleNotes')).toHaveValue('');
+  await page.locator('#titleNotes').fill('Kept');
+  await page.locator('#titleSave').click();
+  await expect(sheet).not.toBeVisible();
+  expect(asked.length).toBe(4);
+});
+
 test('tapping Loved again in the sheet takes the rating back', async ({ app: page }) => {
   await addByHand(page, 'Not so sure');
   const open = panel => row(page, panel, 'Not so sure').locator('.row-main').click();

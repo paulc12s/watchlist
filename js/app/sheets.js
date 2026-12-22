@@ -420,6 +420,7 @@ const UI = {
 
   bindTitleSheet() {
     const els = this.elements;
+    Dialogs.guard(els.titleSheet, () => this.editing.opened !== this.sheetState());
     els.titleThumbs.addEventListener('click', event => {
       const button = event.target.closest('[data-thumb]');
       if (!button) return;
@@ -486,7 +487,14 @@ const UI = {
     els.titlePlatform.value = Library.labelName('platform', t.platform);
     this.renderOptions();
     this.renderDraft();
+    this.editing.opened = this.sheetState();
     els.titleSheet.showModal();
+  },
+
+  // Everything Save would keep, as text, to tell whether any of it has changed
+  sheetState() {
+    const els = this.elements;
+    return JSON.stringify([this.editing.draft, els.titleNotes.value.trim(), this.tagFields.title.pending(), els.titlePlatform.value.trim()]);
   },
 
   // A title saved before certificates and Rotten Tomatoes scores were kept

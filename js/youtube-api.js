@@ -5,9 +5,10 @@
 
 const YouTubeAPI = {
   extractVideoID(input) {
-    // Handle various YouTube URL formats
+    // Watch pages (v anywhere in the address), short links, Shorts, live
+    // streams and embeds, on any YouTube host (m., music., www.)
     const patterns = [
-      /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+      /(?:youtu\.be\/|youtube\.com\/(?:watch\/?\?(?:[^#\s]*&)?v=|(?:shorts|live|embed)\/))([a-zA-Z0-9_-]{11})(?![a-zA-Z0-9_-])/,
       /^([a-zA-Z0-9_-]{11})$/ // Direct video ID
     ];
 

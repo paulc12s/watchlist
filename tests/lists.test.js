@@ -113,6 +113,28 @@ test('a title saved before they were kept gets its certificate and score, withou
   assert.equal(Library.fillDetails(gone, { rated: 'R', rottenTomatoes: 5 }), false);
 });
 
+test('details looked up again leave a title’s poster alone, and fill in a missing one', () => {
+  const { Library } = loadLists();
+  const details = { imdbID: 'tt0000001', title: 'A', type: 'movie', poster: 'https://m.media-amazon.com/gone.jpg' };
+  Library.load([{ imdbID: 'tt0000001', title: 'A', poster: 'https://upload.wikimedia.org/found.jpg' }]);
+  assert.equal(Library.upsert(details, { stars: 4 }).poster, 'https://upload.wikimedia.org/found.jpg');
+  Library.load([{ imdbID: 'tt0000001', title: 'A' }]);
+  assert.equal(Library.upsert(details, { stars: 4 }).poster, details.poster);
+});
+
+test('YouTube links: every kind gives its video ID; anything else gives none', () => {
+  const { YouTubeAPI } = load(['js/youtube-api.js', 'js/store.js'], 'YouTubeAPI, Store');
+  const id = 'dQw4w9WgXcQ';
+  for (const link of [id, `https://www.youtube.com/watch?v=${id}&t=10s`, `https://m.youtube.com/watch?app=desktop&v=${id}`,
+    `https://www.youtube.com/watch?list=PL123&index=2&v=${id}#top`, `https://youtu.be/${id}?si=abc`, `https://youtube.com/shorts/${id}?feature=share`,
+    `https://www.youtube.com/live/${id}`, `https://www.youtube.com/embed/${id}`, `https://music.youtube.com/watch?v=${id}`]) {
+    assert.equal(YouTubeAPI.extractVideoID(link), id, link);
+  }
+  for (const link of ['', 'https://www.youtube.com/@channel', `https://www.youtube.com/watch?rev=${id}`, `https://youtu.be/${id}x`, `https://example.com/${id}`]) {
+    assert.equal(YouTubeAPI.extractVideoID(link), null, link);
+  }
+});
+
 test('a title added from looked-up details keeps its certificate and score', () => {
   const { Library } = loadLists();
   const t = Library.upsert({ imdbID: 'tt0111161', title: 'The Shawshank Redemption', year: 1994, type: 'movie', rated: 'R', rottenTomatoes: 89 }, { verdict: 'up' });
