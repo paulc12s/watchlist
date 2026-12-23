@@ -244,14 +244,16 @@ const ItemManager = {
   // Whether what's typed in a list's search is part of a chip's name
   chipMatches(chip, query) {
     const text = MovieAPI.normalizeTitle(query);
-    return Boolean(text) && chip.key !== 'all' && MovieAPI.normalizeTitle(chip.label).includes(text);
+    if (chip.key === 'all' || !query) return false;
+    // Nothing left once normalized (only symbols, say): compare as typed
+    if (!text) return chip.label.toLowerCase().includes(query.toLowerCase());
+    return MovieAPI.normalizeTitle(chip.label).includes(text);
   },
 
   // The chips to show for what's typed: the ones it matches, plus any filter
-  // that's on, so you can see it and turn it off. If it matches none, it's only
-  // a search for titles, and every chip stays
+  // that's on, so you can see it and turn it off. With nothing typed, all of them
   narrowChips(chips, query, active) {
-    if (!chips.some(chip => this.chipMatches(chip, query))) return chips;
+    if (!query) return chips;
     return chips.filter(chip => this.chipMatches(chip, query) || (chip.key === active && active !== 'all'));
   },
 

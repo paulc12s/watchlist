@@ -31,12 +31,14 @@ const UI = {
     this.views = {
       watchlist: ListView.create({
         name: 'watchlist', state, tabs: [['queue', 'To watch']], sortKey: 'list_sort',
-        ids: { search: 'listSearch', tabs: 'listTabs', options: 'listOptions', chips: 'filterChips', list: 'titleList' }
+        ids: { search: 'listSearch', clear: 'listSearchClear', tabs: 'listTabs', options: 'listOptions', chips: 'filterChips', list: 'titleList',
+          toggle: 'searchToggle', field: 'listSearchField' }
       }),
       rated: ListView.create({
         name: 'rated', state: state.rated, tabs: [['rated', 'Rated']], verdicts: true, compact: true,
         sortKey: 'rated_sort',
-        ids: { search: 'ratedSearch', tabs: 'ratedTabs', options: 'ratedOptions', chips: 'ratedChips', list: 'ratedList' }
+        ids: { search: 'ratedSearch', clear: 'ratedSearchClear', tabs: 'ratedTabs', options: 'ratedOptions', chips: 'ratedChips', list: 'ratedList',
+          toggle: 'searchToggle', field: 'ratedSearchField' }
       })
     };
     els.undoButton.addEventListener('click', () => UndoManager.undo());

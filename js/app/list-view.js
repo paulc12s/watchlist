@@ -15,7 +15,9 @@
 
 const ListView = {
   // config: { name, state, tabs: [[list, label]] (may be empty), verdicts,
-  //           sortKey, compact, ids: { search, tabs, options, chips, list } }
+  //           sortKey, compact, ids: { search, clear, tabs, options, chips, list,
+  //           field, toggle: the search's box, and the button that shows and
+  //           hides it (one button for every view: it works on the one showing) } }
   create(config) {
     const view = Object.assign(Object.create(ListView), config, { hidden: true, stale: true, els: {} });
     for (const [part, id] of Object.entries(config.ids)) view.els[part] = document.getElementById(id);
@@ -29,6 +31,14 @@ const ListView = {
       s.quickSearch = els.search.value.trim();
       this.drawChips();
       this.renderList();
+    });
+    // The × in the search (shown by CSS while there's text): ready to type again
+    els.clear.addEventListener('click', () => {
+      this.clearSearch();
+      els.search.focus();
+    });
+    els.toggle.addEventListener('click', () => {
+      if (!this.hidden) this.showSearch(els.field.hidden);
     });
     if (els.tabs) {
       els.tabs.addEventListener('click', event => {
@@ -77,6 +87,29 @@ const ListView = {
     els.list.addEventListener('click', event => this.listClick(event));
   },
 
+  clearSearch() {
+    this.state.quickSearch = '';
+    this.els.search.value = '';
+    this.drawChips();
+    this.renderList();
+  },
+
+  // Hiding the search clears it too: nothing unseen narrows the list
+  showSearch(open) {
+    const { field, search } = this.els;
+    field.hidden = !open;
+    this.syncToggle();
+    if (open) search.focus();
+    else if (search.value) this.clearSearch();
+  },
+
+  // The shared button says how this view's search is
+  syncToggle() {
+    const { toggle, field } = this.els;
+    toggle.setAttribute('aria-expanded', String(!field.hidden));
+    toggle.setAttribute('aria-controls', field.id);
+  },
+
   // A new order, remembered on this device (Settings import uses it too)
   setSort(sort) {
     if (!ItemManager.SORTS[sort]) return;
@@ -104,6 +137,7 @@ const ListView = {
 
   show(visible) {
     this.hidden = !visible;
+    if (visible) this.syncToggle();
     if (visible && this.stale) this.render();
   },
 
@@ -171,8 +205,10 @@ const ListView = {
     // Re-drawing keeps the row where it was scrolled, so a chip far along stays
     // in view; a narrowed row starts from its first chip
     const scrolled = chips.length < all.length ? 0 : this.els.chips.scrollLeft;
+    // The note keeps the row's height, so the list doesn't jump while typing
     this.els.chips.innerHTML = html`${chips.map(({ key, label, count }) =>
-      html`<button type="button" class="chip" data-filter="${key}" aria-pressed="${String(s.filter === key)}">${label}<span class="count">${count}</span></button>`)}`;
+      html`<button type="button" class="chip" data-filter="${key}" aria-pressed="${String(s.filter === key)}">${label}<span class="count">${count}</span></button>`)}
+      ${!chips.length && html`<span class="chips-none">No matching tags</span>`}`;
     this.els.chips.scrollLeft = scrolled;
   },
 

@@ -153,6 +153,16 @@
 
 /* ---- Watchlist mode ---- */
 
+/* Its search, and Rated's, is behind a button in the mode bar; review mode
+   has no list to search */
+body[data-mode="review"] #searchToggle {
+  display: none;
+}
+
+#searchToggle[aria-expanded="true"] {
+  color: var(--accent);
+}
+
 /* Only the list scrolls. The search, tabs and chips sit above it with no
    background of their own, so a palette's glow runs on unbroken under the
    mode bar (a sticky header painted in --bg showed as a box with an edge),
@@ -192,6 +202,39 @@
 }
 
 .chips::-webkit-scrollbar {
+  display: none;
+}
+
+/* As tall as a chip */
+.chips-none {
+  padding: 6px 0;
+  border: 1px solid transparent;
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+/* Clears a list's search; there only while something is typed */
+.search-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-right: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.search-field input:placeholder-shown ~ .search-clear {
+  display: none;
+}
+
+/* The browser's own ×, where ours is */
+.search-field:has(.search-clear) input::-webkit-search-cancel-button {
   display: none;
 }
 
@@ -1351,6 +1394,35 @@
 @media (max-width: 500px) {
   .mode-switch button .icon {
     display: none;
+  }
+}
+
+/* Three buttons beside them on a small phone: everything a little closer */
+@media (max-width: 400px) {
+  .modebar {
+    gap: 6px;
+  }
+
+  .modebar .icon-button {
+    width: 38px;
+    height: 38px;
+  }
+
+  .mode-switch button {
+    padding-inline: 5px;
+    font-size: 0.84rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .modebar {
+    gap: 4px;
+    padding-inline: 10px;
+  }
+
+  .mode-switch button {
+    padding-inline: 3px;
+    font-size: 0.75rem;
   }
 }
 
