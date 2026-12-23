@@ -74,15 +74,17 @@
       <button type="button" role="tab" data-mode="rated" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Rated</button>
       <button type="button" role="tab" data-mode="review" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>Review</button>
     </div>
+    <button type="button" class="icon-button" id="searchToggle" title="Search this list" aria-label="Search this list" aria-expanded="false" aria-controls="listSearchField"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
     <button type="button" class="icon-button" id="addButton" title="Add a title" aria-label="Add a title"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <button type="button" class="icon-button" id="settingsButton" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </header>
 
   <main class="mode-panel watchlist-panel" id="watchlistPanel">
     <div class="list-tools">
-      <label class="search-field">
+      <label class="search-field" id="listSearchField" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input type="search" id="listSearch" placeholder="Search your watchlist" autocomplete="off" aria-label="Search your watchlist">
+        <button type="button" class="search-clear" id="listSearchClear" title="Clear search" aria-label="Clear search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </label>
       <div class="segmented list-tabs" id="listTabs" role="tablist" aria-label="Show"></div>
       <div class="list-options" id="listOptions"></div>
@@ -93,9 +95,10 @@
 
   <section class="mode-panel watchlist-panel rated-panel" id="ratedPanel" aria-label="Rated" hidden>
     <div class="list-tools">
-      <label class="search-field">
+      <label class="search-field" id="ratedSearchField" hidden>
         <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
         <input type="search" id="ratedSearch" placeholder="Search your ratings" autocomplete="off" aria-label="Search your ratings">
+        <button type="button" class="search-clear" id="ratedSearchClear" title="Clear search" aria-label="Clear search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
       </label>
       <div class="segmented list-tabs" id="ratedTabs" role="tablist" aria-label="Show"></div>
       <div class="list-options" id="ratedOptions"></div>

@@ -201,3 +201,95 @@ test('with a TMDB key, Trailer opens the trailer itself, in the add sheet and th
   await row(page, 'titleList', FILM.Title).locator('[data-action="open"]').click();
   await expect(page.locator('#titleDetails .trailer-link')).toHaveAttribute('href', direct);
 });
+
+test('search narrows titles and chips, and the × clears it', async ({ app: page }) => {
+  await addByHand(page, 'Alpha');
+  await addByHand(page, 'Beta');
+  const search = page.locator('#listSearch');
+  const clear = page.locator('#listSearchClear');
+  const chips = page.locator('#filterChips .chip');
+  const all = await chips.count();
+  await expect(search).toBeHidden();
+  await page.locator('#searchToggle').click();
+  await expect(search).toBeFocused();
+  await expect(clear).toBeHidden();
+  const height = async () => (await page.locator('#filterChips').boundingBox()).height;
+  const before = await height();
+
+  await search.fill('film');
+  await expect(chips).toHaveCount(1);
+  await expect(chips).toContainText('Films');
+
+  await search.fill('alph');
+  await expect(row(page, 'titleList', 'Alpha')).toBeVisible();
+  await expect(row(page, 'titleList', 'Beta')).toHaveCount(0);
+  await expect(chips).toHaveCount(0);
+  await expect(page.locator('#filterChips')).toHaveText('No matching tags');
+  expect(Math.abs(await height() - before)).toBeLessThan(2);
+
+  await page.screenshot({ path: test.info().outputPath('search.png') });
+  await clear.click();
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await expect(clear).toBeHidden();
+  await expect(chips).toHaveCount(all);
+  await expect(row(page, 'titleList', 'Beta')).toBeVisible();
+});
+
+test('the magnifier shows and hides each list’s search, clearing it', async ({ app: page }) => {
+  await addByHand(page, 'Alpha');
+  await addByHand(page, 'Beta');
+  const toggle = page.locator('#searchToggle');
+  const search = page.locator('#listSearch');
+  await expect(search).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await search.fill('alph');
+  await expect(row(page, 'titleList', 'Beta')).toHaveCount(0);
+
+  await toggle.click();
+  await expect(search).toBeHidden();
+  await expect(row(page, 'titleList', 'Beta')).toBeVisible();
+  await toggle.click();
+  await expect(search).toHaveValue('');
+
+  // Rated has its own, opened and closed by the same button
+  const rated = page.locator('#ratedSearch');
+  const mode = name => page.locator(`.mode-switch [data-mode="${name}"]`).click();
+  await mode('rated');
+  await expect(rated).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await toggle.click();
+  await expect(rated).toBeFocused();
+  await rated.fill('zzz');
+  await expect(page.locator('#ratedList')).toContainText('zzz');
+  await page.locator('#ratedSearchClear').click();
+  await expect(rated).toHaveValue('');
+  await rated.fill('zzz');
+  await toggle.click();
+  await expect(rated).toBeHidden();
+  await expect(rated).toHaveValue('');
+  await expect(page.locator('#ratedList')).not.toContainText('zzz');
+
+  // Each as it was left
+  await mode('watchlist');
+  await expect(search).toBeVisible();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await mode('review');
+  await expect(toggle).toBeHidden();
+});
+
+test('the top bar fits a small phone, with no mode name cut off', async ({ app: page }) => {
+  for (const width of [320, 375]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.screenshot({ path: test.info().outputPath(`bar-${width}.png`) });
+    const spill = await page.evaluate(() => ({
+      page: document.documentElement.scrollWidth - innerWidth,
+      bar: document.querySelector('.modebar').scrollWidth - document.querySelector('.modebar').clientWidth,
+      tabs: Math.max(...[...document.querySelectorAll('.mode-switch button')].map(tab => tab.scrollWidth - tab.clientWidth))
+    }));
+    expect(spill, `at ${width}px`).toEqual({ page: 0, bar: 0, tabs: 0 });
+  }
+});

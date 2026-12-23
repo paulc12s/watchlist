@@ -535,7 +535,7 @@ test('❤️ means watched, 👍 and five stars; tapping it again leaves just th
   assert.deepEqual(titles(app), ['A', 'B']);
 });
 
-test('search narrows the chips to those it matches; with no match they all stay', () => {
+test('search narrows the chips to those it matches', () => {
   const { ItemManager } = withTitles([
     { id: 'a', title: 'A', want: true, tags: ['Sci fi', 'Martial arts', 'Art'], platform: 'Disney+' },
     { id: 'b', title: 'B', want: true, tags: ['family'] }
@@ -547,10 +547,10 @@ test('search narrows the chips to those it matches; with no match they all stay'
   assert.deepEqual(narrow('ART'), ['Art', 'Martial arts'], 'any part of the name, any capitals');
   assert.deepEqual(narrow('sci'), ['Sci fi']);
   assert.deepEqual(narrow('disney'), ['Disney+'], 'punctuation ignored');
-  assert.deepEqual(narrow('zzz'), every, 'no match: all of them');
-  assert.deepEqual(narrow('zzz', 'label:family'), every);
+  assert.deepEqual(narrow('zzz'), [], 'no match: none');
+  assert.deepEqual(narrow('zzz', 'label:family'), ['family']);
   assert.deepEqual(narrow('sci', 'label:family'), ['family', 'Sci fi'], 'a filter that is on stays');
-  assert.deepEqual(narrow('all'), every, 'All itself is never a match');
+  assert.deepEqual(narrow('all'), [], 'All itself is never a match');
 });
 
 test('Recently added: the last 20 on your list, newest first, on the Watchlist only', () => {
