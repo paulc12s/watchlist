@@ -899,6 +899,11 @@ body[data-mode="review"] #searchToggle {
   box-shadow: 0 0 0 1px var(--hairline);
 }
 
+.service small {
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+
 .where-note {
   color: var(--ink-2);
 }

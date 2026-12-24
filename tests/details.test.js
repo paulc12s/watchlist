@@ -215,12 +215,23 @@ test('where to watch: a long list of services keeps the rest behind a button', (
   assert.doesNotMatch(list(5), /data-more/);
 });
 
-test('where to watch: a service itself comes before its channels on others and its tier with ads', () => {
+test('where to watch: a service listed several ways is shown once', () => {
   const { TMDB } = loadDetails();
-  const names = ['Netflix', 'AMC Plus Apple TV channel', 'AMC+ Amazon Channel', 'Netflix Standard with Ads', 'AMC+ Roku Premium Channel', 'AMC+', 'The Roku Channel'];
-  const where = TMDB.parseWhere({ 'watch/providers': { results: { US: { flatrate: providers(...names) } } } });
-  assert.deepEqual(plain(where.offers[0].services.map(s => s.name)),
-    ['Netflix', 'AMC+', 'The Roku Channel', 'AMC Plus Apple TV channel', 'AMC+ Amazon Channel', 'Netflix Standard with Ads', 'AMC+ Roku Premium Channel']);
+  const shown = (...names) => plain(TMDB.services(providers(...names))).map(s => [s.name, s.note].filter(Boolean).join(' | '));
+  assert.deepEqual(shown('Netflix', 'AMC Plus Apple TV channel', 'AMC+ Amazon Channel', 'Netflix Standard with Ads', 'AMC+ Roku Premium Channel', 'AMC+', 'The Roku Channel'),
+    ['Netflix', 'AMC+', 'The Roku Channel']);
+  assert.deepEqual(shown('Paramount Plus Premium', 'Paramount Plus Essential', 'Paramount+ Amazon Channel', 'Peacock Premium', 'Peacock Premium Plus', 'Amazon Prime Video', 'Amazon Prime Video with Ads'),
+    ['Paramount+', 'Peacock', 'Amazon Prime Video']);
+  assert.deepEqual(shown('Britbox Apple TV channel', 'BritBox', 'AcornTV Amazon Channel', 'Acorn TV', 'Apple TV Amazon Channel', 'Apple TV'), ['BritBox', 'Acorn TV', 'Apple TV']);
+  // Only on the dearer tier, whatever a reseller has
+  assert.deepEqual(shown('Paramount Plus Premium', 'Paramount+ Amazon Channel'), ['Paramount+ | Premium']);
+  // Only through others: said, and after the ones you can subscribe to
+  assert.deepEqual(shown('PBS Masterpiece Amazon Channel', 'Shudder Apple TV channel', 'Shudder Amazon Channel', 'PBS'),
+    ['PBS', 'PBS Masterpiece | via Amazon', 'Shudder | via Apple TV, Amazon']);
+  assert.deepEqual(shown('Outside TV Features Amzon Channel'), ['Outside TV Features | via Amazon']);
+  // Alike, but not the same
+  const apart = ['YouTube', 'YouTube TV', 'YouTube Premium', 'ITVX', 'ITVX Premium', 'PBS', 'PBS Kids', 'Channel 4', 'Channel 4 Plus', 'Night Flight Plus', 'Criterion Channel'];
+  assert.deepEqual(shown(...apart), apart);
 });
 
 test('where to watch: a film\'s opening in theaters, coming or recent, and unnamed digital dates once', () => {
