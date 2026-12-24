@@ -84,8 +84,8 @@ const WhereToWatch = {
   // hidden behind a button its own size
   servicesHTML(services) {
     const limit = services.length > this.SHOWN + 1 ? this.SHOWN : services.length;
-    return html`${services.map(({ name, logo }, at) => html`
-      <span class="service" ${at >= limit ? 'hidden' : ''}>${logo && html`<img src="${logo}" alt="" width="20" height="20">`}${name}</span>`)}
+    return html`${services.map(({ name, logo, note }, at) => html`
+      <span class="service" ${at >= limit ? 'hidden' : ''}>${logo && html`<img src="${logo}" alt="" width="20" height="20">`}${name}${note && html`<small>${note}</small>`}</span>`)}
       ${limit < services.length && html`<button type="button" class="where-more" data-more aria-label="Show ${services.length - limit} more">+${services.length - limit}</button>`}`;
   }
 };

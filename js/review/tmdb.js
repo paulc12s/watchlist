@@ -156,12 +156,61 @@ const TMDB = {
     return data ? this.parseWhere(data, region) : null;
   },
 
-  // { region, link, offers: [{ kind, services: [{ name, logo }] }],
-  // coming: [{ label, day, note }] }, services in the order TMDB gives, but
-  // with a service sold through another ("AMC+ Amazon Channel") and its tier
-  // with ads after the services themselves.
+  // One service under the many names TMDB lists it by: sold through another
+  // ("AMC+ Amazon Channel"), with ads ("Netflix Standard with Ads"), or by
+  // tier ("Paramount Plus Essential"). Returns { key, name, seller, tier }:
+  // key is the same for all of them, seller is who else sells it, and tier is
+  // set for a dearer one, as a title can be on that alone
+  // ("Amzon" is TMDB's own spelling, on a couple)
+  CHANNEL: /\s+(ama?zon|apple tv|roku premium) channel$/i,
+  SELLERS: { amazon: 'Amazon', amzon: 'Amazon', 'apple tv': 'Apple TV', 'roku premium': 'Roku' },
+  TIERS: [
+    [/^(paramount(?: plus|\+)) (?:essential|basic)$/i, ''], [/^(paramount(?: plus|\+)) premium$/i, 'Premium'],
+    [/^(peacock) premium$/i, ''], [/^(peacock) premium plus$/i, 'Premium Plus']
+  ],
+  serviceName(listed) {
+    const channel = listed.match(this.CHANNEL);
+    let name = listed.replace(this.CHANNEL, '').replace(/ (?:(?:standard|free) )?with ads$/i, '').trim() || listed;
+    let tier = '';
+    for (const [shape, dearer] of this.TIERS) {
+      const match = name.match(shape);
+      if (match) [name, tier] = [match[1], dearer];
+    }
+    // How these spell themselves
+    name = name.replace(/^(amc|disney|discovery|espn|mgm|paramount) ?(?:plus|\+)$/i, '$1+');
+    return {
+      key: name.toLowerCase().replace(/\bplus\b/g, '+').replace(/\s+/g, ''),
+      name, seller: channel ? this.SELLERS[channel[1].toLowerCase()] : '', tier
+    };
+  },
+
+  // TMDB's providers as services, each once, in its order: [{ name, logo, note }].
+  // One you can subscribe to itself drops the others that resell it; one only
+  // sold through others comes after those, and its note says which
+  services(providers) {
+    const found = new Map();
+    providers
+      .filter(p => p && typeof p.provider_name === 'string' && p.provider_name.trim())
+      .sort((a, b) => (a.display_priority || 0) - (b.display_priority || 0))
+      .forEach(p => {
+        const { key, name, seller, tier } = this.serviceName(p.provider_name.trim().substring(0, 60));
+        const logo = typeof p.logo_path === 'string' && /^\/[\w.-]+$/.test(p.logo_path) ? TMDB_CONFIG.LOGO_URL + p.logo_path : '';
+        if (!found.has(key)) found.set(key, { direct: [], resold: [] });
+        found.get(key)[seller ? 'resold' : 'direct'].push({ name, logo, seller, tier });
+      });
+    const all = [...found.values()];
+    return [
+      ...all.filter(s => s.direct.length).map(({ direct }) => ({
+        name: direct[0].name, logo: direct[0].logo, note: direct.every(d => d.tier) ? direct[0].tier : ''
+      })),
+      ...all.filter(s => !s.direct.length).map(({ resold }) => ({
+        name: resold[0].name, logo: resold[0].logo, note: `via ${[...new Set(resold.map(r => r.seller))].join(', ')}`
+      }))
+    ].slice(0, 20);
+  },
+
+  // { region, link, offers: [{ kind, services }], coming: [{ label, day, note }] }.
   // today ('2026-12-23', where you are) decides which dates are still to come
-  VARIANT: /(?:(?:amazon|apple tv|roku premium) channel|with ads)$/i,
   parseWhere(data, region = this.region, today = localDay()) {
     const providers = data['watch/providers'];
     // Left out isn't the same as nowhere to watch it
@@ -169,20 +218,9 @@ const TMDB = {
     const here = providers.results[region] || {};
     const offers = [
       ['stream', ['flatrate']], ['free', ['free']], ['ads', ['ads']], ['buy', ['rent', 'buy']]
-    ].map(([kind, lists]) => {
-      // By name: a service that both rents and sells is one entry
-      const services = new Map();
-      lists.flatMap(list => (Array.isArray(here[list]) ? here[list] : []))
-        .filter(p => p && typeof p.provider_name === 'string' && p.provider_name.trim())
-        .sort((a, b) => this.VARIANT.test(a.provider_name.trim()) - this.VARIANT.test(b.provider_name.trim()) ||
-          (a.display_priority || 0) - (b.display_priority || 0))
-        .forEach(p => {
-          const name = p.provider_name.trim().substring(0, 60);
-          const logo = typeof p.logo_path === 'string' && /^\/[\w.-]+$/.test(p.logo_path) ? TMDB_CONFIG.LOGO_URL + p.logo_path : '';
-          if (!services.has(name)) services.set(name, { name, logo });
-        });
-      return { kind, services: [...services.values()].slice(0, 20) };
-    }).filter(offer => offer.services.length);
+    ].map(([kind, lists]) => ({
+      kind, services: this.services(lists.flatMap(list => (Array.isArray(here[list]) ? here[list] : [])))
+    })).filter(offer => offer.services.length);
     const link = typeof here.link === 'string' && here.link.startsWith('https://www.themoviedb.org/') ? here.link : '';
     return { region, link, offers, coming: this.parseComing(data, region, today) };
   },
