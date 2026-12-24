@@ -44,7 +44,7 @@ const ReviewApp = {
     MovieInfo.onChange = (key, info) => Store.scheduleSave(INFO_PREFIX + key, () => info);
   },
 
-  // Order, TMDB key and last list. Loaded before anything can save them, so
+  // Order, TMDB key, region and last list. Loaded before anything can save them, so
   // settings changed before the feed starts don't wipe the rest
   savedCategoryId: '',
   prefsLoaded: null,
@@ -52,6 +52,7 @@ const ReviewApp = {
     this.prefsLoaded = this.prefsLoaded || Store.load(REVIEW.STORAGE.PREFS_KEY).then(prefs => {
       Feed.order = prefs && REVIEW.ORDERS.includes(prefs.order) ? prefs.order : 'ranked';
       TMDB.key = prefs && typeof prefs.tmdbKey === 'string' ? prefs.tmdbKey : '';
+      TMDB.region = prefs && TMDB.REGION_SHAPE.test(prefs.region || '') ? prefs.region : TMDB_CONFIG.REGION;
       this.savedCategoryId = prefs && typeof prefs.categoryId === 'string' ? prefs.categoryId : '';
     }).catch(error => {
       this.prefsLoaded = null; // Read again next time
@@ -77,7 +78,7 @@ const ReviewApp = {
 
   savePrefs() {
     Store.scheduleSave(REVIEW.STORAGE.PREFS_KEY, () => ({
-      categoryId: Feed.categoryId || this.savedCategoryId, order: Feed.order, tmdbKey: TMDB.key
+      categoryId: Feed.categoryId || this.savedCategoryId, order: Feed.order, tmdbKey: TMDB.key, region: TMDB.region
     }));
   }
 };

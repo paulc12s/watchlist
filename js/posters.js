@@ -70,6 +70,8 @@ const Posters = {
 
   failed(img) {
     if (img.tagName !== 'IMG' || !/^https?:/.test(img.src)) return;
+    // A streaming service's logo, not a poster: js/app/where.js handles it
+    if (img.closest('.service')) return;
     this.broken.add(img.getAttribute('src'));
     // Where it was, while it's still there
     const row = img.closest('[data-id]');

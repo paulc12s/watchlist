@@ -9,6 +9,7 @@
 //   theme, appearance, appIcon         how the app looks (js/palette.js, js/icon-choice.js)
 //   watchlistSort, ratedSort           the order of Watchlist's Watched... and Rated lists
 //   reviewOrder, reviewList            review mode's order and the list it opens on
+//   region                             the country Where to watch is for
 //   tmdbKey                            the TMDB key for TV
 //   omdbKey                            your own OMDb key, if you added one
 //
@@ -61,6 +62,7 @@ const AppSettings = {
       ratedSort: oneOf(Object.keys(ItemManager.SORTS)),
       reviewOrder: oneOf(REVIEW.ORDERS),
       reviewList: value => (typeof value === 'string' && this.LIST_ID.test(value) ? value : undefined),
+      region: value => (typeof value === 'string' && /^[A-Z]{2}$/.test(value) ? value : undefined),
       tmdbKey: value => (typeof value === 'string' && this.TMDB_KEY.test(value.trim()) ? value.trim() : undefined),
       omdbKey: value => (typeof value === 'string' && OMDb.KEY_SHAPE.test(value.trim()) ? value.trim() : undefined)
     };
@@ -92,6 +94,7 @@ const AppSettings = {
       ratedSort: state.rated.sort,
       reviewOrder: Feed.order,
       reviewList: Feed.categoryId || ReviewApp.savedCategoryId || undefined,
+      region: TMDB.region,
       tmdbKey: (keys && TMDB.key) || undefined,
       omdbKey: (keys && OMDb.personalKey) || undefined
     };
@@ -141,6 +144,10 @@ const AppSettings = {
     // The list review mode opens on next time; the one open now stays
     if (has('reviewList') && !ReviewUI.feedStarted()) {
       ReviewApp.savedCategoryId = settings.reviewList;
+      prefs = true;
+    }
+    if (has('region') && settings.region !== TMDB.region) {
+      TMDB.region = settings.region;
       prefs = true;
     }
     if (has('tmdbKey') && settings.tmdbKey !== TMDB.key) {

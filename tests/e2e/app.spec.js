@@ -293,3 +293,43 @@ test('the top bar fits a small phone, with no mode name cut off', async ({ app: 
     expect(spill, `at ${width}px`).toEqual({ page: 0, bar: 0, tabs: 0 });
   }
 });
+
+test('with a TMDB key, both sheets say where to watch, and the platform you entered stays yours', async ({ app: page }) => {
+  // Without a key there's nothing to show
+  await chooseTestfilm(page);
+  await expect(page.locator('#addChosen .where')).toHaveCount(0);
+  await page.locator('#addSheet [data-close]').click();
+
+  await page.locator('#settingsButton').click();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await chooseTestfilm(page);
+  const check = async where => {
+    for (const text of ['Netflix', 'Apple TV', 'Amazon Video', 'Digital release', '2099', 'Peacock', 'JustWatch · United States']) await expect(where).toContainText(text);
+    await expect(where.locator('a')).toHaveAttribute('href', 'https://www.themoviedb.org/movie/42/watch?locale=US');
+  };
+  await check(page.locator('#addChosen .where'));
+  await page.locator('#addPlatform').fill('My DVD shelf');
+  await page.locator('#addToList').click();
+
+  await row(page, 'titleList', FILM.Title).locator('[data-action="open"]').click();
+  await check(page.locator('#titleDetails .where'));
+  await expect(page.locator('#titlePlatform')).toHaveValue('My DVD shelf');
+  await page.screenshot({ path: test.info().outputPath('where.png') });
+  // Looking changed nothing: the sheet closes without asking to save
+  await page.locator('#titleSheet [data-close]').click();
+  await expect(page.locator('#titleSheet')).not.toBeVisible();
+});
+
+test('a streaming service whose logo won’t load is just its name', async ({ app: page }) => {
+  page.expectFailedLoads = true;
+  await page.route('https://image.tmdb.org/t/p/w92/**', route => route.abort());
+  await page.locator('#settingsButton').click();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await chooseTestfilm(page);
+  const netflix = page.locator('#addChosen .service', { hasText: 'Netflix' });
+  await expect(netflix).toBeVisible();
+  await expect(netflix.locator('*')).toHaveCount(0);
+  await expect(netflix).toHaveText('Netflix');
+});

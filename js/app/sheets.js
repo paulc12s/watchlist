@@ -312,6 +312,7 @@ const UI = {
         <div class="chosen-links">${Trailers.html(t)}<div class="honors"></div></div>
         ${t.plot && html`<p class="plot">${t.plot}</p>`}
       </div>
+      ${WhereToWatch.html(t)}
       ${MoreDetails.html(t)}`;
   },
 
@@ -326,6 +327,7 @@ const UI = {
     container.innerHTML = this.chosenHTML(t);
     MoreDetails.attach(container, t);
     Trailers.attach(container, t);
+    WhereToWatch.attach(container, t);
     if (keepOpen) container.querySelector('.more-details').open = true;
     const slot = container.querySelector('.honors');
     Catalog.recognition(t.imdbID).then(groups => this.showHonors(slot, groups));

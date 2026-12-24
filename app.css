@@ -849,6 +849,109 @@ body[data-mode="review"] #searchToggle {
   color: var(--ink-2);
 }
 
+/* Where to watch: quiet rows under the summary, the full width of the sheet */
+.where {
+  grid-column: 1 / -1;
+  padding: 10px 0 8px;
+  border-block: 1px solid var(--hairline);
+  font-size: 0.84rem;
+  line-height: 20px;
+}
+
+.where-rows {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.where-rows dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  font-size: 0.78rem;
+  color: var(--ink-3);
+}
+
+.where-rows dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  min-width: 0;
+  margin: 0;
+  color: var(--ink);
+}
+
+.service {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chosen .service img {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--well);
+  /* An edge for black logos on dark, and white ones on light */
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+
+.where-note {
+  color: var(--ink-2);
+}
+
+/* A long note goes under its date, close to it */
+.where-rows dd:has(.where-note) {
+  row-gap: 2px;
+}
+
+.where-none + .where-rows {
+  margin-top: 10px;
+}
+
+/* Taller to tap than it looks */
+.where-more {
+  margin: -8px;
+  padding: 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.where .where-none {
+  margin: 0;
+  color: var(--ink-3);
+}
+
+.where .where-source {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 0;
+  font-size: 0.72rem;
+  color: var(--ink-3);
+}
+
+.where-source a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: -8px 0;
+  padding: 8px 0;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.where-source .icon {
+  width: 12px;
+  height: 12px;
+}
+
 /* More details: closed under the summary, the full width of the sheet. Open,
    the whole plot inside it replaces the summary's two lines */
 .chosen.more-open .plot {
@@ -1197,6 +1300,7 @@ body[data-mode="review"] #searchToggle {
 
 .sheet.tag-focus .chosen .plot,
 .sheet.tag-focus .chosen .chosen-links,
+.sheet.tag-focus .chosen .where,
 .sheet.tag-focus .chosen .more-details {
   display: none;
 }
@@ -1459,7 +1563,17 @@ body[data-mode="review"] #searchToggle {
   margin-left: auto;
 }
 
-.sort-field select {
+.region-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 0.88rem;
+}
+
+.sort-field select,
+.region-field select {
   max-width: 150px;
   padding: 7px 10px;
   border: 1px solid var(--hairline);
@@ -1468,6 +1582,15 @@ body[data-mode="review"] #searchToggle {
   color: var(--ink);
   font: inherit;
   font-size: 16px; /* Keeps iOS from zooming in */
+}
+
+.region-field select {
+  min-width: 0;
+  max-width: 220px;
+}
+
+.region-field select:disabled {
+  color: var(--ink-3);
 }
 
 .visually-hidden {

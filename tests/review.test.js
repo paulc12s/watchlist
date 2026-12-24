@@ -693,11 +693,11 @@ test('TMDB show details: non-strings dropped, lengths capped, posters only from 
 
 test('settings saved before the feed starts keep the saved key and list', async () => {
   const app = loadReview();
-  app.Store.saved.set('prefs_v1', { order: 'shuffled', tmdbKey: 'secret', categoryId: 'two' });
+  app.Store.saved.set('prefs_v1', { order: 'shuffled', tmdbKey: 'secret', categoryId: 'two', region: 'GB' });
   await app.ReviewApp.loadPrefs();
   app.Feed.order = 'learn';
   app.ReviewApp.savePrefs();
-  assert.deepEqual(plain(app.Store.saved.get('prefs_v1')), { categoryId: 'two', order: 'learn', tmdbKey: 'secret' });
+  assert.deepEqual(plain(app.Store.saved.get('prefs_v1')), { categoryId: 'two', order: 'learn', tmdbKey: 'secret', region: 'GB' });
 });
 
 test('title suggestions forgive half-typed words and typos, and put your titles first', () => {

@@ -201,3 +201,14 @@ test('import: refused while nothing can be saved, rather than looking imported a
   await assert.rejects(app.AppSettings.importFile(fileOf({ app: 'titles', titles: [{ title: 'A' }] })), /Nothing can be saved right now. This page is open in another tab/);
   assert.deepEqual(plain(app.calls), []);
 });
+
+test('settings: the region travels, if it looks like a country code', () => {
+  const app = loadSettings({ TMDB: { key: '', region: 'GB' } });
+  assert.equal(app.AppSettings.collect().region, 'GB');
+  for (const bad of ['gb', 'GBR', '<b', 5, ['GB']]) assert.deepEqual(plain(app.AppSettings.clean({ region: bad }).skipped), ['region']);
+  app.AppSettings.apply({ region: 'CA' });
+  assert.equal(app.TMDB.region, 'CA');
+  assert.ok(app.calls.some(([name]) => name === 'savePrefs'));
+  app.AppSettings.apply({ theme: 'pride' });
+  assert.equal(app.TMDB.region, 'CA', 'a file without one leaves it');
+});
