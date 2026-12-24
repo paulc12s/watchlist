@@ -111,15 +111,17 @@ test('the whole list: a row deals its title, and a poster that fails is looked u
 
 test('posters that failed while offline come back with the connection', async ({ app: page }) => {
   page.expectFailedLoads = true;
-  const posters = 'https://m.media-amazon.com/**';
-  await page.route(posters, route => route.abort('internetdisconnected'));
+  // The route stays for the whole test: taking it away while posters are being
+  // asked for can have a request answered twice, which fails the test
+  let offline = true;
+  await page.route('https://m.media-amazon.com/**', route => offline ? route.abort('internetdisconnected') : route.fallback());
   await openReview(page);
   await page.locator('#viewList').click();
   const second = page.locator('#listRows [data-list-key]').nth(1);
   await expect(second.locator('span.thumb')).toBeVisible();
   await expect(second.locator('img')).toHaveCount(0);
 
-  await page.unroute(posters);
+  offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(second.locator('img')).toBeVisible();
   await expect.poll(() => second.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
