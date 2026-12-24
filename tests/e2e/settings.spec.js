@@ -123,3 +123,31 @@ test('export leaves API keys out unless asked, and asks afresh each time', async
   await expect(page.locator('#includeKeys')).toBeDisabled();
   expect((await exported('titles.json')).settings).toBeUndefined();
 });
+
+test('the region for where to watch: the US until changed, kept, and used', async ({ app: page }) => {
+  await openSettings(page);
+  const region = page.locator('#region');
+  await expect(region).toHaveValue('US');
+  await expect(region).toBeDisabled();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await openSettings(page);
+  await expect(region).toBeEnabled();
+  await region.selectOption('GB');
+
+  // Kept after a reload, once the save (held back SAVE_DELAY_MS) is done
+  await page.waitForTimeout(1000);
+  await page.reload();
+  await openSettings(page);
+  await expect(region.locator('option')).toHaveCount(2);
+  await expect(region).toHaveValue('GB');
+  await page.locator('#settingsSheet [data-close]').click();
+
+  await page.locator('#addButton').click();
+  await page.locator('#addSearch').fill('Testfilm');
+  await page.locator('#addResults .result', { hasText: 'Testfilm' }).first().click();
+  const where = page.locator('#addChosen .where');
+  await expect(where).toContainText('BritBox');
+  await expect(where).toContainText('JustWatch · United Kingdom');
+  await expect(where).not.toContainText('Netflix');
+});

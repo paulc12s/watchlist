@@ -59,6 +59,10 @@ const REVIEW = {
 const TMDB_CONFIG = {
   API_URL: 'https://api.themoviedb.org/3',
   IMAGE_URL: 'https://image.tmdb.org/t/p/w780',
+  LOGO_URL: 'https://image.tmdb.org/t/p/w92',
+  // The country whose services and release dates a title's sheet shows, until
+  // another is chosen in Settings (TMDB.region)
+  REGION: 'US',
   // Pages of 20 shows fetched per list
   PAGES: 5,
   // Lists are fetched again after this long

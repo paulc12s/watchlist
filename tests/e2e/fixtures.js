@@ -65,6 +65,17 @@ async function serve(context) {
     if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42/videos') {
       return route.fulfill({ json: { results: [{ site: 'YouTube', type: 'Trailer', official: true, key: 'trailer_042' }] } });
     }
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/watch/providers/regions') {
+      return route.fulfill({ json: { results: [{ iso_3166_1: 'GB', english_name: 'United Kingdom' }, { iso_3166_1: 'US', english_name: 'United States of America' }] } });
+    }
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42') {
+      return route.fulfill({ json: { id: 42, title: FILM.Title,
+        'watch/providers': { results: { US: { link: 'https://www.themoviedb.org/movie/42/watch?locale=US',
+          flatrate: [{ provider_name: 'Netflix', display_priority: 1, logo_path: '/netflix.jpg' }],
+          rent: [{ provider_name: 'Apple TV', display_priority: 2 }, { provider_name: 'Amazon Video', display_priority: 3 }] },
+          GB: { flatrate: [{ provider_name: 'BritBox', display_priority: 1 }] } } },
+        release_dates: { results: [{ iso_3166_1: 'US', release_dates: [{ type: 4, release_date: '2099-01-14T00:00:00.000Z', note: 'Peacock' }] }] } } });
+    }
     // Otherwise empty lists and no matches: enough for a device with a key
     if (url.hostname === 'api.themoviedb.org') return route.fulfill({ json: { results: [], total_pages: 1, movie_results: [], tv_results: [] } });
     if (url.hostname === 'www.wikidata.org' || url.hostname === 'en.wikipedia.org') return route.fulfill({ json: { search: [], query: { search: [] } } });

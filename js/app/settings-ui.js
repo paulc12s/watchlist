@@ -4,7 +4,7 @@
 //   Backup     export, import, undoing the last import, cleanup or restore
 //   Look       theme, appearance, app icon
 //   Review     the order cards are dealt in
-//   Keys       TMDB and OMDb, kept on this device
+//   Keys       TMDB and OMDb, kept on this device, and the region for Where to watch
 //   Upkeep     cleanup, and titles from the retired pages
 // What's saved and how settings travel in a file is js/app/settings.js;
 // backups' bookkeeping is js/backup.js.
@@ -15,7 +15,7 @@ const SettingsUI = {
 
   init() {
     const ids = ['settingsButton', 'settingsSheet', 'exportBackup', 'importButton', 'importFile', 'importError', 'exportAI',
-      'tmdbKey', 'tmdbSave', 'omdbKey', 'omdbSave', 'omdbError', 'paletteChoice', 'schemeChoice', 'iconChoice',
+      'tmdbKey', 'tmdbSave', 'region', 'omdbKey', 'omdbSave', 'omdbError', 'paletteChoice', 'schemeChoice', 'iconChoice',
       'includeSettings', 'includeKeys', 'backupStatus', 'restoreSnapshot', 'runCleanup', 'cleanupReport', 'oldPages', 'bringIn'];
     ids.forEach(id => { this.els[id] = document.getElementById(id); });
     const els = this.els;
@@ -33,6 +33,7 @@ const SettingsUI = {
     const els = this.els;
     setChecked(els.settingsSheet, 'order', Feed.order);
     els.tmdbKey.value = TMDB.key;
+    this.showRegion();
     els.omdbKey.value = OMDb.personalKey;
     els.omdbError.hidden = true;
     els.importError.hidden = true;
@@ -53,6 +54,7 @@ const SettingsUI = {
     setChecked(els.schemeChoice, 'scheme', Appearance.get());
     setChecked(els.iconChoice, 'icon', IconChoice.get());
     els.tmdbKey.value = TMDB.key;
+    this.showRegion();
     els.omdbKey.value = OMDb.personalKey;
   },
 
@@ -203,6 +205,34 @@ const SettingsUI = {
       if (ReviewUI.feedStarted() && Catalog.isTv(Feed.categoryId)) ReviewUI.switchCategory(Feed.categoryId, { announce: false });
     });
     els.omdbSave.addEventListener('click', () => this.saveOmdbKey());
+    els.region.addEventListener('change', () => {
+      TMDB.region = els.region.value;
+      ReviewApp.savePrefs();
+    });
+  },
+
+  // The country Where to watch is for. The choices are TMDB's, so they need a
+  // key; until they're here (or if they can't be had) it's the one in use
+  regions: null,
+  async showRegion() {
+    const select = this.els.region;
+    const show = () => {
+      const current = { code: TMDB.region, name: TMDB.regionName(TMDB.region) };
+      const known = this.regions || [];
+      const choices = known.some(r => r.code === current.code) ? known : [current, ...known];
+      select.innerHTML = html`${choices.map(r => html`<option value="${r.code}">${r.name}</option>`)}`;
+      select.value = TMDB.region;
+      select.disabled = !TMDB.hasKey() || choices.length < 2;
+    };
+    show();
+    if (this.regions || !TMDB.hasKey()) return;
+    try {
+      const regions = await TMDB.regions();
+      if (regions.length) this.regions = regions;
+      show();
+    } catch (error) {
+      console.warn('Could not load the regions:', error);
+    }
   },
 
   // Checked with OMDb first, so a mistyped key isn't saved and then quietly

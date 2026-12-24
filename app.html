@@ -63,6 +63,8 @@
   <symbol id="i-tv" viewBox="0 0 24 24"><rect x="3" y="6.5" width="18" height="12" rx="2"/><path d="m8.5 2.5 3.5 4 3.5-4M8 21.5h8"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3Z"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M13.5 4.5h6v6"/><path d="m19.5 4.5-8 8"/><path d="M17.5 13.5v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h4"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h6.1a2 2 0 0 1 1.4.6l6.9 6.9a2 2 0 0 1 0 2.8l-5.6 5.6a2 2 0 0 1-2.8 0L4.6 13a2 2 0 0 1-.6-1.4Z"/><circle cx="8.5" cy="8.5" r="1.2"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></symbol>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6.5h11M9 12h11M9 17.5h11"/><circle cx="4.8" cy="6.5" r="1"/><circle cx="4.8" cy="12" r="1"/><circle cx="4.8" cy="17.5" r="1"/></symbol>
   <symbol id="i-cards" viewBox="0 0 24 24"><rect x="6.5" y="3.5" width="11" height="15" rx="2"/><path d="M4 7.5v11a2.5 2.5 0 0 0 2.5 2.5h9"/></symbol>
 </svg>
@@ -378,12 +380,16 @@
       <p class="hint">Learn fastest shows widely seen films the recommender knows least about, so each swipe teaches it the most. Film lists only; TV lists keep their order.</p>
     </section>
     <section class="setting">
-      <h3>TV</h3>
+      <h3>TV, trailers and where to watch</h3>
       <div class="key-row">
         <input type="password" id="tmdbKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="TMDB API key or read access token" aria-label="TMDB key">
         <button type="button" class="button primary" id="tmdbSave">Save</button>
       </div>
-      <p class="hint">TV lists in review mode come from TMDB. Get a free key under <a href="https://www.themoviedb.org/settings/api" rel="noopener" target="_blank">Settings → API</a> on themoviedb.org.</p>
+      <p class="hint">TV lists in review mode, trailers, and where a title is streaming come from TMDB. Get a free key under <a href="https://www.themoviedb.org/settings/api" rel="noopener" target="_blank">Settings → API</a> on themoviedb.org.</p>
+      <label class="region-field">
+        <span>Show where to watch in</span>
+        <select id="region"></select>
+      </label>
     </section>
     <section class="setting">
       <h3>Film details</h3>
@@ -404,7 +410,7 @@
       <a href="batch-upload.html">Batch upload</a> ·
       Film lists built from <a href="https://grouplens.org/datasets/movielens/" rel="noopener" target="_blank">MovieLens</a> (GroupLens Research) ·
       Film details from <a href="https://www.omdbapi.com/" rel="noopener" target="_blank">OMDb</a> ·
-      Some posters and film details from <a href="https://en.wikipedia.org/" rel="noopener" target="_blank">Wikipedia</a> and <a href="https://www.wikidata.org/" rel="noopener" target="_blank">Wikidata</a>. TV lists and details from <a href="https://www.themoviedb.org/" rel="noopener" target="_blank">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.
+      Some posters and film details from <a href="https://en.wikipedia.org/" rel="noopener" target="_blank">Wikipedia</a> and <a href="https://www.wikidata.org/" rel="noopener" target="_blank">Wikidata</a>. TV lists and details from <a href="https://www.themoviedb.org/" rel="noopener" target="_blank">TMDB</a>. Where to watch from <a href="https://www.justwatch.com/" rel="noopener" target="_blank">JustWatch</a>, through TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.
       App icon: <a href="https://www.flaticon.com/free-icons/movie" title="movie icons" rel="noopener" target="_blank">Movie icons created by monkik - Flaticon</a>.
     </p>
   </div>
@@ -450,6 +456,7 @@
 <script src="js/ui/dialogs.js?v=__APP_VERSION__"></script>
 <script src="js/app/more-details.js?v=__APP_VERSION__"></script>
 <script src="js/app/trailers.js?v=__APP_VERSION__"></script>
+<script src="js/app/where.js?v=__APP_VERSION__"></script>
 <script src="js/app/sheets.js?v=__APP_VERSION__"></script>
 <script src="js/app/old-pages.js?v=__APP_VERSION__"></script>
 <script src="js/app/settings.js?v=__APP_VERSION__"></script>

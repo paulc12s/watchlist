@@ -13,6 +13,9 @@ const TV_KEY_PREFIX = 'tv:';
 
 const TMDB = {
   key: '',
+  // Where to watch is for this country, as a two-letter code
+  region: TMDB_CONFIG.REGION,
+  REGION_SHAPE: /^[A-Z]{2}$/,
 
   hasKey() {
     return Boolean(this.key);
@@ -71,8 +74,21 @@ const TMDB = {
     return data ? this.parse(data) : { missing: true };
   },
 
-  // The title TMDB has under an IMDb ID, as a search entry; null if none
-  async find(imdbID) {
+  // The title TMDB has under an IMDb ID, as a search entry; null if none.
+  // Opening a sheet asks for this several times over (trailer, where to watch,
+  // cast), so an answer is kept for the visit; a failure or a miss isn't
+  finds: new Map(),
+  find(imdbID) {
+    if (!this.finds.has(imdbID)) {
+      const forget = () => this.finds.delete(imdbID);
+      const found = this.lookUp(imdbID);
+      this.finds.set(imdbID, found);
+      found.then(entry => { if (!entry) forget(); }, forget);
+    }
+    return this.finds.get(imdbID);
+  },
+
+  async lookUp(imdbID) {
     const data = await this.request(`/find/${encodeURIComponent(imdbID)}`, { external_source: 'imdb_id' });
     const list = media => (data && Array.isArray(data[`${media}_results`]) ? data[`${media}_results`] : []);
     const movie = list('movie')[0], show = list('tv')[0];
@@ -110,6 +126,115 @@ const TMDB = {
       .filter(v => v && v.site === 'YouTube' && v.type === 'Trailer' && typeof v.key === 'string' && /^[\w-]{11}$/.test(v.key));
     const best = trailers.find(v => v.official === true) || trailers[0];
     return best ? best.key : '';
+  },
+
+  // The countries TMDB has listings for: [{ code, name }], by name
+  async regions() {
+    const data = await this.request('/watch/providers/regions');
+    return (data && Array.isArray(data.results) ? data.results : [])
+      .filter(r => r && this.REGION_SHAPE.test(r.iso_3166_1 || ''))
+      .map(r => ({ code: r.iso_3166_1, name: this.regionName(r.iso_3166_1, r.english_name) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  },
+
+  regionName(code, fallback = '') {
+    try {
+      return new Intl.DisplayNames(undefined, { type: 'region' }).of(code);
+    } catch (error) {
+      return typeof fallback === 'string' && fallback ? fallback.substring(0, 60) : code;
+    }
+  },
+
+  // Where a title can be watched in a country, by IMDb ID, or null
+  // if TMDB doesn't have it. JustWatch's data, which has to be credited
+  async where(imdbID, region = this.region) {
+    const entry = await this.find(imdbID);
+    if (!entry) return null;
+    const [media, id] = entry.tmdb.split(':');
+    const data = await this.request(`/${media}/${encodeURIComponent(id)}`,
+      { append_to_response: media === 'movie' ? 'watch/providers,release_dates' : 'watch/providers' });
+    return data ? this.parseWhere(data, region) : null;
+  },
+
+  // { region, link, offers: [{ kind, services: [{ name, logo }] }],
+  // coming: [{ label, day, note }] }, services in the order TMDB gives, but
+  // with a service sold through another ("AMC+ Amazon Channel") and its tier
+  // with ads after the services themselves.
+  // today ('2026-12-23', where you are) decides which dates are still to come
+  VARIANT: /(?:(?:amazon|apple tv|roku premium) channel|with ads)$/i,
+  parseWhere(data, region = this.region, today = localDay()) {
+    const providers = data['watch/providers'];
+    // Left out isn't the same as nowhere to watch it
+    if (!providers || typeof providers.results !== 'object' || !providers.results) throw new Error('TMDB sent no listings');
+    const here = providers.results[region] || {};
+    const offers = [
+      ['stream', ['flatrate']], ['free', ['free']], ['ads', ['ads']], ['buy', ['rent', 'buy']]
+    ].map(([kind, lists]) => {
+      // By name: a service that both rents and sells is one entry
+      const services = new Map();
+      lists.flatMap(list => (Array.isArray(here[list]) ? here[list] : []))
+        .filter(p => p && typeof p.provider_name === 'string' && p.provider_name.trim())
+        .sort((a, b) => this.VARIANT.test(a.provider_name.trim()) - this.VARIANT.test(b.provider_name.trim()) ||
+          (a.display_priority || 0) - (b.display_priority || 0))
+        .forEach(p => {
+          const name = p.provider_name.trim().substring(0, 60);
+          const logo = typeof p.logo_path === 'string' && /^\/[\w.-]+$/.test(p.logo_path) ? TMDB_CONFIG.LOGO_URL + p.logo_path : '';
+          if (!services.has(name)) services.set(name, { name, logo });
+        });
+      return { kind, services: [...services.values()].slice(0, 20) };
+    }).filter(offer => offer.services.length);
+    const link = typeof here.link === 'string' && here.link.startsWith('https://www.themoviedb.org/') ? here.link : '';
+    return { region, link, offers, coming: this.parseComing(data, region, today) };
+  },
+
+  // Dates worth knowing: a show's next season or episode, or a film's
+  // releases (parseReleases)
+  parseComing(data, region, today) {
+    const upcoming = value => {
+      const day = typeof value === 'string' ? value.slice(0, 10) : '';
+      return /^\d{4}-\d{2}-\d{2}$/.test(day) && day >= today ? day : '';
+    };
+    const next = data.next_episode_to_air;
+    if (next && upcoming(next.air_date)) {
+      const [season, episode] = [next.season_number, next.episode_number];
+      const numbered = Number.isInteger(season) && Number.isInteger(episode);
+      const label = numbered && episode === 1 ? `Season ${season} starts` : 'Next episode';
+      return [{ label, day: upcoming(next.air_date), note: numbered && episode !== 1 ? `season ${season}, episode ${episode}` : '' }];
+    }
+    if (upcoming(data.first_air_date)) return [{ label: 'Starts', day: upcoming(data.first_air_date), note: '' }];
+
+    return this.parseReleases(data, region, today);
+  },
+
+  // A film's dates in a country, soonest first. In theaters: opening soon, or
+  // opened lately (it may have nowhere to stream yet), limited and wide
+  // apart. Digital: still to come, and called just that, as it can be to
+  // stream or only to rent or buy; TMDB's note names the service if it's
+  // known. Dates without a note are often one release entered twice, so only
+  // the first of those is kept
+  THEATERS_DAYS: 90,
+  parseReleases(data, region, today) {
+    const LIMITED = 2, WIDE = 3, DIGITAL = 4;
+    const since = localDay(new Date(new Date(`${today}T12:00:00`).getTime() - this.THEATERS_DAYS * 24 * 60 * 60 * 1000));
+    const countries = data.release_dates && Array.isArray(data.release_dates.results) ? data.release_dates.results : [];
+    const here = countries.find(c => c && c.iso_3166_1 === region);
+    const releases = (here && Array.isArray(here.release_dates) ? here.release_dates : [])
+      .filter(r => r && typeof r.release_date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(r.release_date))
+      .map(r => ({ type: r.type, day: r.release_date.slice(0, 10), note: typeof r.note === 'string' ? r.note.trim().substring(0, 60) : '' }))
+      .sort((a, b) => a.day.localeCompare(b.day));
+
+    // The next opening of a kind, or else the latest
+    const opening = type => {
+      const near = releases.filter(r => r.type === type && r.day >= since);
+      return near.find(r => r.day >= today) || near[near.length - 1];
+    };
+    const theaters = [LIMITED, WIDE].map(opening).filter(Boolean).map(r => ({
+      label: 'In theaters', day: r.day, note: [r.type === LIMITED && 'Limited', r.note].filter(Boolean).join(' · ')
+    }));
+    const digital = releases.filter(r => r.type === DIGITAL && r.day >= today)
+      .filter((r, at, all) => r.note || all.findIndex(other => !other.note) === at)
+      .slice(0, 3).map(r => ({ label: 'Digital release', day: r.day, note: r.note }));
+    return [...theaters, ...digital].sort((a, b) => a.day.localeCompare(b.day));
   },
 
   // Who's in a film or show, by IMDb ID: [{ name, character }], billing
@@ -196,6 +321,11 @@ const TMDB = {
     };
   }
 };
+
+// Today where you are, as '2026-12-23'
+function localDay(now = new Date()) {
+  return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(n => String(n).padStart(2, '0')).join('-');
+}
 
 function yearOf(date) {
   const year = parseInt(String(date || '').slice(0, 4), 10);
