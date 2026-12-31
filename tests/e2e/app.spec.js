@@ -351,6 +351,7 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
   await fill(page, [
     { title: 'The Godfather', year: 1972, genres: ['Crime', 'Drama'], imdbID: 'tt0068646', imdbRating: 9.2, want: true },
     { title: 'Heat', year: 1995, genres: ['Crime'], imdbID: 'tt0113277', imdbRating: 8.3, want: true },
+    { title: 'Loved it', year: 2002, genres: ['Drama'], verdict: 'up', stars: 5, want: false },
     { title: 'Liked it', year: 2003, genres: ['Drama'], verdict: 'up', want: false },
     { title: 'Did not', year: 2004, genres: ['Drama'], verdict: 'down', want: false }
   ]);
@@ -370,8 +371,21 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
   await expect(sheet).toBeVisible();
 
   await page.locator('#dataTabs [data-list="rated"]').click();
-  await expect(item('Genres:Drama').locator('.data-count')).toHaveText('1/2');
-  await expect(body).toContainText('50%');
+  await expect(item('Genres:Drama').locator('.data-count')).toHaveText('2/3');
+  await expect(body).toContainText('67%');
+  // Loved, liked and not for me, in that order and each its own colour
+  const fills = item('Genres:Drama').locator('.data-fill');
+  await expect(fills).toHaveCount(3);
+  await expect(fills.nth(0)).toHaveClass(/loved/);
+  await expect(fills.nth(1)).toHaveClass(/liked/);
+  expect(new Set(await fills.evaluateAll(all => all.map(el => getComputedStyle(el).backgroundColor))).size).toBe(3);
+  await expect(item('Eras:2000s')).toHaveAttribute('aria-label', '2000s: 3 titles, 2 liked, 1 of them loved');
+  await page.screenshot({ path: test.info().outputPath('rated.png') });
+  for (const palette of ['desert', 'metal']) {
+    await page.evaluate(p => Palette.apply(p), palette);
+    await page.screenshot({ path: test.info().outputPath(`rated-${palette}.png`) });
+  }
+  await page.evaluate(() => Palette.apply('basic'));
   await sheet.locator('[data-close]').click();
 
   // From Rated it opens on Rated

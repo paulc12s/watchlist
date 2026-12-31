@@ -3,8 +3,8 @@
 // What your titles add up to: counts by genre, era, award, critics' list,
 // IMDb rating and person, for the Data sheet (js/app/data-sheet.js). No page
 // needed, so the tests run it as it is.
-// Each row is { name, titles, up }: the titles behind the count, and how many
-// of them you liked.
+// Each row is { name, titles, up, loved }: the titles behind the count, how
+// many of them you liked, and how many of those you loved.
 // ============================================================================
 
 const Stats = {
@@ -16,7 +16,8 @@ const Stats = {
   IMDB_BANDS: [['8 and up', 8, 11], ['7 to 7.9', 7, 8], ['6 to 6.9', 6, 7], ['Under 6', 0, 6]],
 
   row(name, titles) {
-    return { name, titles, up: titles.filter(t => Title.thumb(t) === 'up').length };
+    const liked = titles.filter(t => Title.thumb(t) === 'up');
+    return { name, titles, up: liked.length, loved: liked.filter(t => Title.isLoved(t)).length };
   },
 
   // Rows for every name namesOf gives a title, each title once per name

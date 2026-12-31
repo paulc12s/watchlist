@@ -1942,6 +1942,32 @@ body[data-mode="review"] #dataButton {
   background: var(--accent);
 }
 
+/* The heart's colour, or a palette's own where that's too close to its accent */
+.data-fill.loved,
+.data-swatch.loved {
+  background: var(--loved-bar, var(--love));
+}
+
+:root[data-palette="pastel"][data-scheme="dark"] {
+  --loved-bar: #f0468a;
+}
+
+:root[data-palette="metal"] {
+  --loved-bar: #e8607a;
+}
+
+:root[data-palette="metal"][data-scheme="light"] {
+  --loved-bar: #c2255c;
+}
+
+:root[data-palette="desert"] {
+  --loved-bar: #e85fa8;
+}
+
+:root[data-palette="desert"][data-scheme="light"] {
+  --loved-bar: #8e1f6b;
+}
+
 .data-count {
   font-size: 0.8rem;
   text-align: right;
