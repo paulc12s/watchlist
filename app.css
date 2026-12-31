@@ -781,6 +781,13 @@ body[data-mode="review"] #dataButton {
   object-fit: cover;
 }
 
+/* Someone rather than something: a round picture */
+.result-person > img,
+.result-person .poster-blank {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
 .result-text {
   display: flex;
   flex-direction: column;
@@ -1933,6 +1940,32 @@ body[data-mode="review"] #dataButton {
 .data-fill.liked,
 .data-swatch.liked {
   background: var(--accent);
+}
+
+/* The heart's colour, or a palette's own where that's too close to its accent */
+.data-fill.loved,
+.data-swatch.loved {
+  background: var(--loved-bar, var(--love));
+}
+
+:root[data-palette="pastel"][data-scheme="dark"] {
+  --loved-bar: #f0468a;
+}
+
+:root[data-palette="metal"] {
+  --loved-bar: #e8607a;
+}
+
+:root[data-palette="metal"][data-scheme="light"] {
+  --loved-bar: #c2255c;
+}
+
+:root[data-palette="desert"] {
+  --loved-bar: #e85fa8;
+}
+
+:root[data-palette="desert"][data-scheme="light"] {
+  --loved-bar: #8e1f6b;
 }
 
 .data-count {

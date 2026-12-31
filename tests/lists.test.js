@@ -737,3 +737,38 @@ test('search: a renamed title is found by its new name, not its old one', () => 
   Library.change(title, { title: 'Amélie' });
   assert.deepEqual([found('spiderman'), found('amelie')], [0, 1]);
 });
+
+test('search by person: after the titles, this list first, on whole words or the start of one', () => {
+  const { ItemManager, Library } = loadLists();
+  const add = fields => Library.add({ type: 'movie', want: true, ...fields }).title;
+  add({ title: 'Lee', year: 2023, director: 'Ellen Kuras', actors: 'Kate Winslet' });
+  add({ title: 'Brokeback Mountain', year: 2005, director: 'Ang Lee', actors: 'Heath Ledger' });
+  add({ title: 'Malcolm X', year: 1992, director: 'Spike Lee', actors: 'Denzel Washington', want: false, verdict: 'up' });
+  add({ title: 'Sleepy Hollow', year: 1999, director: 'Tim Burton', actors: 'Johnny Depp, Christopher Lee', want: false, verdict: 'skip' });
+  add({ title: 'Jackie', year: 2016, director: 'Pablo Larraín', actors: 'Kathleen Leeds' });
+  const view = quickSearch => ({ list: 'queue', filter: 'all', quickSearch });
+  const search = query => {
+    const titles = ItemManager.getFiltered(view(query));
+    const others = ItemManager.elsewhere(query, titles);
+    return [titles.map(t => t.title), plain(ItemManager.byPerson(view(query), [...titles, ...others])).map(r => [r.t.title, r.name, r.here])];
+  };
+  // "Lee" is also inside "Sleepy", which was skipped, so it stays out
+  assert.deepEqual(plain(search('lee')), [['Lee'], [['Jackie', 'Kathleen Leeds', true], ['Brokeback Mountain', 'Ang Lee', true], ['Malcolm X', 'Spike Lee', false]]]);
+  assert.deepEqual(plain(search('ang lee')[1]), [['Brokeback Mountain', 'Ang Lee', true]]);
+  assert.deepEqual(plain(search('larrain')), [[], [['Jackie', 'Pablo Larraín', true]]], 'accents don’t matter');
+  assert.deepEqual(plain(search('lee 1992')[1]), [['Malcolm X', 'Spike Lee', false]], 'a year narrows it');
+  assert.deepEqual(plain([search('le')[1], search('edger')[1], search('lee ang')[1], search('tt0000001')[1]]), [[], [], [], []]);
+  Library.change(Library.all().find(t => t.title === 'Jackie'), { director: 'Someone Else' });
+  assert.deepEqual(plain(search('larrain')[1]), [], 'a changed director is noticed');
+});
+
+test('search: someone’s name found exactly isn’t crowded by near misses among titles', () => {
+  const { ItemManager, Library } = load([...SHARED, 'js/state.js', 'js/movie-api.js', 'js/review/title-search.js', 'js/item-manager.js'], 'Store, Library, ItemManager');
+  Library.add({ title: 'The Loan', type: 'movie', want: true });
+  Library.add({ title: 'Atonement', type: 'movie', want: true, actors: 'Saoirse Ronan' });
+  const found = quickSearch => plain(ItemManager.getFiltered({ list: 'queue', filter: 'all', quickSearch }).map(t => t.title));
+  assert.deepEqual(found('loam'), ['The Loan'], 'a typo is still forgiven');
+  assert.deepEqual(found('ronan'), []);
+  Library.add({ title: 'Roman', type: 'movie', want: true });
+  assert.deepEqual(found('ronan'), [], 'Ronan is someone here, so Roman isn’t what was meant');
+});

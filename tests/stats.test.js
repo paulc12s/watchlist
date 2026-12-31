@@ -25,6 +25,16 @@ test('genres, eras and IMDb bands count each title, and how many you liked', () 
   assert.equal(Stats.compute([]).imdbAverage, null);
 });
 
+test('loved titles are counted among the liked ones', () => {
+  const [drama] = Stats.compute(titles(
+    film(1, { genres: ['Drama'], verdict: 'up', stars: 5 }),
+    film(2, { genres: ['Drama'], verdict: 'up', stars: 4 }),
+    film(3, { genres: ['Drama'], verdict: 'up' }),
+    film(4, { genres: ['Drama'], verdict: 'down' })
+  )).genres;
+  assert.deepEqual([drama.titles.length, drama.up, drama.loved], [4, 3, 1]);
+});
+
 test('directors and actors are listed from two titles up, most first', () => {
   const stats = Stats.compute(titles(
     film(1, { director: 'Ann Lee, Bo Kim', actors: 'Cy Fox' }),

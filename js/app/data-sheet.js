@@ -110,7 +110,7 @@ const DataSheet = {
     return html`
       <ul class="data-tiles">${tiles.map(([value, label]) => html`<li><strong>${value}</strong> <span>${label}</span></li>`)}</ul>
       ${rated
-        ? html`<p class="hint data-key"><span class="key-item"><span class="data-swatch liked"></span>Liked</span><span class="key-item"><span class="data-swatch"></span>Not for me</span><span>Counts are liked / rated. Tap a row for its titles.</span></p>`
+        ? html`<p class="hint data-key"><span class="key-item"><span class="data-swatch loved"></span>Loved</span><span class="key-item"><span class="data-swatch liked"></span>Liked</span><span class="key-item"><span class="data-swatch"></span>Not for me</span><span>Counts are liked (with loved) / rated. Tap a row for its titles.</span></p>`
         : html`<p class="hint">Tap a row for its titles.</p>`}
       ${this.section('Genres', stats.genres)}
       ${this.section('Eras', stats.eras)}
@@ -135,21 +135,21 @@ const DataSheet = {
       </section>`;
   },
 
-  rowHTML(key, { name, titles, up, of }, most) {
+  // In Rated a bar is loved, then liked, then not for me; in Watchlist it's one colour
+  rowHTML(key, { name, titles, up, loved, of }, most) {
     this.rowTitles.set(key, titles);
     const count = titles.length;
     const open = this.opened === key;
     const width = n => (100 * n / most).toFixed(1);
     const rated = this.list === 'rated';
-    const liked = rated ? up : count;
-    const said = [`${count}${of ? ` of ${of}` : ''} ${count === 1 ? 'title' : 'titles'}`, rated && `${up} liked`].filter(Boolean).join(', ');
+    const parts = rated ? [['loved', loved], ['liked', up - loved], ['', count - up]] : [['liked', count]];
+    const said = [`${count}${of ? ` of ${of}` : ''} ${count === 1 ? 'title' : 'titles'}`, rated && `${up} liked`, rated && loved > 0 && `${loved} of them loved`].filter(Boolean).join(', ');
     return html`
       <li>
         <button type="button" class="data-row" data-row="${key}" aria-expanded="${String(open)}" aria-label="${name}: ${said}">
           <span class="data-name">${name}</span>
           <span class="data-bar">
-            ${liked > 0 && html`<span class="data-fill liked" data-width="${width(liked)}"></span>`}
-            ${count > liked && html`<span class="data-fill" data-width="${width(count - liked)}"></span>`}
+            ${parts.map(([kind, n]) => n > 0 && html`<span class="data-fill ${kind}" data-width="${width(n)}"></span>`)}
           </span>
           <span class="data-count">${rated ? `${up}/${count}` : count}</span>
         </button>

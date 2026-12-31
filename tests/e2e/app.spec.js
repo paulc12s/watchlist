@@ -351,6 +351,7 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
   await fill(page, [
     { title: 'The Godfather', year: 1972, genres: ['Crime', 'Drama'], imdbID: 'tt0068646', imdbRating: 9.2, want: true },
     { title: 'Heat', year: 1995, genres: ['Crime'], imdbID: 'tt0113277', imdbRating: 8.3, want: true },
+    { title: 'Loved it', year: 2002, genres: ['Drama'], verdict: 'up', stars: 5, want: false },
     { title: 'Liked it', year: 2003, genres: ['Drama'], verdict: 'up', want: false },
     { title: 'Did not', year: 2004, genres: ['Drama'], verdict: 'down', want: false }
   ]);
@@ -370,8 +371,21 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
   await expect(sheet).toBeVisible();
 
   await page.locator('#dataTabs [data-list="rated"]').click();
-  await expect(item('Genres:Drama').locator('.data-count')).toHaveText('1/2');
-  await expect(body).toContainText('50%');
+  await expect(item('Genres:Drama').locator('.data-count')).toHaveText('2/3');
+  await expect(body).toContainText('67%');
+  // Loved, liked and not for me, in that order and each its own colour
+  const fills = item('Genres:Drama').locator('.data-fill');
+  await expect(fills).toHaveCount(3);
+  await expect(fills.nth(0)).toHaveClass(/loved/);
+  await expect(fills.nth(1)).toHaveClass(/liked/);
+  expect(new Set(await fills.evaluateAll(all => all.map(el => getComputedStyle(el).backgroundColor))).size).toBe(3);
+  await expect(item('Eras:2000s')).toHaveAttribute('aria-label', '2000s: 3 titles, 2 liked, 1 of them loved');
+  await page.screenshot({ path: test.info().outputPath('rated.png') });
+  for (const palette of ['desert', 'metal']) {
+    await page.evaluate(p => Palette.apply(p), palette);
+    await page.screenshot({ path: test.info().outputPath(`rated-${palette}.png`) });
+  }
+  await page.evaluate(() => Palette.apply('basic'));
   await sheet.locator('[data-close]').click();
 
   // From Rated it opens on Rated
@@ -509,4 +523,52 @@ test('add search: a poster OMDb has isn’t looked for elsewhere too', async ({ 
   await expect(app.locator('#addResults')).not.toContainText('Searching…');
   await app.waitForTimeout(300);
   expect(elsewhere).toEqual([]);
+});
+
+test('people: the add search opens someone’s films, and a list’s search finds titles by director and cast', async ({ app: page }) => {
+  await page.locator('#settingsButton').click();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await page.locator('#addButton').click();
+  await page.locator('#addSearch').fill('rector');
+  const results = page.locator('#addResults');
+  const person = results.locator('[data-person]');
+  await expect(person).toContainText('Dee Rector');
+  await expect(person).toContainText('Director · Testfilm');
+  await expect(results).not.toContainText('No matches');
+  await page.screenshot({ path: test.info().outputPath('person.png') });
+
+  await person.click();
+  await expect(results).toContainText('With or by Dee Rector');
+  await expect(results.locator('.result')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('works.png') });
+  await results.locator('[data-people-back]').click();
+  await expect(person).toBeVisible();
+
+  // Picking one goes on as any result does, and back returns to their films
+  await person.click();
+  await results.locator('.result', { hasText: FILM.Title }).click();
+  await expect(page.locator('#addChosen')).toContainText(FILM.Title);
+  await results.locator('[data-back]').click();
+  await expect(results.locator('.result')).toHaveCount(2);
+  await results.locator('.result', { hasText: FILM.Title }).click();
+  await page.locator('#addToList').click();
+
+  await addByHand(page, 'Another');
+  await page.locator('#searchToggle').click();
+  await page.locator('#listSearch').fill('ben act');
+  await expect(row(page, 'titleList', FILM.Title)).toContainText('Ben Actor');
+  await expect(page.locator('#titleList .group-label')).toHaveText(['By director or cast']);
+  await expect(row(page, 'titleList', 'Another')).toHaveCount(0);
+  await page.screenshot({ path: test.info().outputPath('list.png') });
+  // From another mode, it's found and says where it is
+  await page.locator('[data-mode="rated"]').click();
+  await page.locator('#searchToggle').click();
+  await page.locator('#ratedSearch').fill('rector');
+  await expect(row(page, 'ratedList', FILM.Title)).toContainText('On your list');
+  // One you have is marked among their films
+  await page.locator('#addButton').click();
+  await page.locator('#addSearch').fill('rector');
+  await person.click();
+  await expect(results.locator('.result', { hasText: FILM.Title }).locator('.tag')).toHaveText('On your list');
 });

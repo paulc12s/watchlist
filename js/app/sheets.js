@@ -11,7 +11,9 @@
 const UI = {
   elements: {},
   views: {},
-  add: { mode: 'search', type: '', chosen: null, seasons: { count: 1, picked: new Set() }, results: [], suggestions: [], state: '', searcher: null },
+  add: { mode: 'search', type: '', chosen: null, seasons: { count: 1, picked: new Set() }, results: [], suggestions: [], state: '', searcher: null,
+    // people found with the name typed; person is the one opened: { name, works (null while they load), error }
+    people: [], person: null },
   editing: null,
   // How far down the search rows go looking for pictures
   PICTURE_ROWS: 8,
@@ -100,7 +102,7 @@ const UI = {
     els.addSearch.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
-      const [first] = [...this.add.suggestions, ...this.add.results];
+      const [first] = this.shownResults();
       if (first && !this.add.chosen) this.chooseFound(first);
     });
     els.addType.addEventListener('click', event => {
@@ -116,7 +118,13 @@ const UI = {
     });
     els.addResults.addEventListener('click', event => {
       const result = event.target.closest('[data-result]');
-      if (result) this.chooseFound([...this.add.suggestions, ...this.add.results][Number(result.dataset.result)]);
+      if (result) return this.chooseFound(this.shownResults()[Number(result.dataset.result)]);
+      const person = event.target.closest('[data-person]');
+      if (person) return this.openPerson(this.add.people[Number(person.dataset.person)]);
+      if (event.target.closest('[data-people-back]')) {
+        this.add.person = null;
+        this.renderResults();
+      }
     });
     els.addPriority.addEventListener('click', event => {
       const button = event.target.closest('[data-priority]');
@@ -145,8 +153,12 @@ const UI = {
     this.add.chosen = null;
     this.add.suggestions = [];
     this.add.results = [];
+    this.add.people = [];
+    this.add.person = null;
     this.add.state = '';
     els.addSearch.value = query;
+    // Finding people takes TMDB
+    els.addSearch.placeholder = TMDB.hasKey() ? 'Title, person, year or IMDb link' : 'Film or show, a year, or an IMDb link';
     [els.manualTitle, els.manualGenre, els.youtubeUrl, els.youtubeTitle, els.addPlatform].forEach(input => { input.value = ''; });
     this.tagFields.add.set([]);
     setChecked(els.addPriority, 'priority', 'medium');
@@ -188,14 +200,16 @@ const UI = {
   // forgiven, then OMDb's results when typing pauses
   searchSoon(delay = CONFIG.SEARCH.DELAY_MS) {
     this.add.chosen = null;
+    this.add.person = null;
     this.elements.addOptions.hidden = true;
     this.add.searcher.search(this.elements.addSearch.value, { type: this.add.type, delay });
   },
 
   // What the searcher found so far
-  showFound({ suggestions, results, state, tooMany }) {
+  showFound({ suggestions, results, people = [], state, tooMany }) {
     this.add.suggestions = suggestions;
     this.add.results = results;
+    this.add.people = people;
     this.add.state = state;
     const message = state !== 'done' && state !== 'searching' && state !== 'short' ? state
       : tooMany ? 'Too many matches. Keep typing, or add a year (e.g. "dune 1984").'
@@ -241,23 +255,55 @@ const UI = {
     }
   },
 
+  // The titles on show, in the order their rows are numbered
+  shownResults() {
+    const { person, suggestions, results } = this.add;
+    return person ? person.works || [] : [...suggestions, ...results];
+  },
+
+  // Someone's films and shows, in the results' place
+  async openPerson(found) {
+    const els = this.elements;
+    const person = { name: found.name, works: null, error: '' };
+    this.add.person = person;
+    this.renderResults();
+    els.addResults.querySelector('[data-people-back]').focus({ preventScroll: true });
+    els.addSheet.querySelector('.sheet-body').scrollTop = 0;
+    try {
+      person.works = TitleSearch.markOwned(await TMDB.worksOf(found.person));
+    } catch (error) {
+      person.error = error.message;
+    }
+    if (this.add.person === person && !this.add.chosen) this.renderResults();
+  },
+
   renderResults(emptyMessage = '') {
-    const { results, suggestions, chosen, state } = this.add;
+    const { results, suggestions, people, person, chosen, state } = this.add;
     const els = this.elements;
     if (chosen) {
       els.addResults.innerHTML = '';
       return;
     }
-    const all = [...suggestions, ...results];
+    const any = suggestions.length + results.length + people.length > 0;
     const label = text => ({ key: `label:${text}`, html: html`<p class="results-label">${text}</p>` });
+    const hint = text => ({ key: `hint:${text}`, html: html`<p class="hint">${text}</p>` });
+    const row = (result, at) => ({ key: result.imdbID || result.tmdb || result.listKey || result.id, html: this.resultHTML(result, at) });
+    if (person) {
+      const { name, works, error } = person;
+      updateRows(els.addResults, [
+        { key: 'back', html: html`<button type="button" class="link-button" data-people-back>${icon('back', 'tiny')}Search results</button>` },
+        label(`With or by ${name}`),
+        ...(works || []).map(row),
+        error ? hint(error) : !works ? hint('Loading…') : !works.length && hint('TMDB lists no films or shows for them.')
+      ].filter(Boolean));
+      return;
+    }
     // With nothing from OMDb, the suggestions are the best guess at what you meant
     const didYouMean = state === 'done' && !results.length && suggestions.length;
     const footer = state === 'short' ? 'Keep typing to search everything…'
       : state === 'searching' ? 'Searching…'
-        : (state === 'done' ? !all.length : state) && emptyMessage;
-    const missing = state === 'done' && !all.length && !TMDB.hasKey() && 'Still not here? A free TMDB key in Settings searches more titles, or add it by hand.';
-    const hint = text => ({ key: `hint:${text}`, html: html`<p class="hint">${text}</p>` });
-    const row = (result, at) => ({ key: result.imdbID || result.tmdb || result.listKey || result.id, html: this.resultHTML(result, at) });
+        : (state === 'done' ? !any : state) && emptyMessage;
+    const missing = state === 'done' && !any && !TMDB.hasKey() && 'Still not here? A free TMDB key in Settings searches more titles, or add it by hand.';
     // Drawn several times a search, as details and pictures arrive: only the
     // rows they change are replaced
     updateRows(els.addResults, [
@@ -265,9 +311,21 @@ const UI = {
       ...suggestions.map(row),
       results.length > 0 && suggestions.length > 0 && label('More results'),
       ...results.map((result, at) => row(result, suggestions.length + at)),
+      people.length > 0 && label('People'),
+      ...people.map((found, at) => ({ key: `person:${found.person}`, html: this.personHTML(found, at) })),
       footer && hint(footer),
       missing && hint(missing)
     ].filter(Boolean));
+  },
+
+  personHTML({ name, job, known, photo }, index) {
+    return html`<button type="button" class="result result-person" data-person="${index}" aria-label="${name}: see their films and shows">
+      ${posterHTML({ title: name, poster: photo })}
+      <span class="result-text">
+        <span class="row-title">${name}</span>
+        <span class="row-meta">${[job, known.join(', ')].filter(Boolean).join(' · ')}</span>
+      </span>
+    </button>`;
   },
 
   resultHTML(result, index) {
@@ -281,6 +339,7 @@ const UI = {
         <span class="row-title">${result.title}</span>
         <span class="row-meta">${[result.year, Title.TYPE_NAMES[result.type] || 'Film', details.imdbRating && `★ ${Title.formatRating(details.imdbRating)}`].filter(Boolean).join(' · ')}</span>
         ${this.credits(details) && html`<span class="row-meta">${this.credits(details)}</span>`}
+        ${result.role && html`<span class="row-meta">${result.role}</span>`}
         ${have && html`<span class="tag">${Title.statusLabel(have) || 'In your titles'}</span>`}
       </span>
     </button>`;

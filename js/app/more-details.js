@@ -28,7 +28,6 @@ const MoreDetails = {
     const d = full || {};
     const pick = (...values) => values.find(value => value) || '';
     const series = t.type === 'series';
-    const names = list => String(list || '').split(',').map(n => n.trim()).filter(Boolean);
 
     // 0% is a score
     const tomatoes = [d.rottenTomatoes, t.rottenTomatoes].find(Number.isInteger);
@@ -42,10 +41,10 @@ const MoreDetails = {
     const people = [
       [series ? 'Created by' : 'Director', series ? pick(d.writer, t.director) : pick(d.director, t.director)],
       [series ? '' : 'Writers', series ? '' : d.writer]
-    ].filter(([label, value]) => label && value).map(([label, value]) => ({ label, names: names(value) }));
+    ].filter(([label, value]) => label && value).map(([label, value]) => ({ label, names: Title.names(value) }));
 
     // TMDB's cast, with parts; otherwise the few names OMDb has
-    const actors = cast.length ? cast : names(pick(d.actors, t.actors)).map(name => ({ name, character: '' }));
+    const actors = cast.length ? cast : Title.names(pick(d.actors, t.actors)).map(name => ({ name, character: '' }));
 
     const facts = [
       ['Runtime', series ? (d.seasons ? `${d.seasons} season${d.seasons > 1 ? 's' : ''}` : '') : pick(d.runtime, t.runtime)],
