@@ -202,13 +202,14 @@ const UI = {
         : 'No matches. Check the spelling, add the year, or add it by hand.';
     this.renderResults(message);
     if (state !== 'done') return;
-    this.fillPictures();
     // Director and cast for the top results, to tell same-named titles apart;
     // and posters for suggestions, which the bundled film lists don't have
+    const current = () => this.add.results === results && !this.add.chosen;
     const unpictured = suggestions.filter(s => !s.poster).slice(0, CONFIG.SEARCH.DETAIL_PREFETCH);
-    [...unpictured, ...results.slice(0, CONFIG.SEARCH.DETAIL_PREFETCH)].filter(result => result.imdbID).forEach(result => {
-      MovieAPI.getDetails(result.imdbID).then(() => { if (this.add.results === results && !this.add.chosen) this.renderResults(); }).catch(() => {});
-    });
+    const looks = [...unpictured, ...results.slice(0, CONFIG.SEARCH.DETAIL_PREFETCH)].filter(result => result.imdbID).map(result =>
+      MovieAPI.getDetails(result.imdbID).then(() => { if (current()) this.renderResults(); }).catch(() => {}));
+    // Those usually bring the posters, so other sources are only asked after
+    Promise.all(looks).then(() => { if (current() && this.elements.addSheet.open) this.fillPictures(); });
   },
 
   // Rows with no picture to show look for one, and show it when it's found
@@ -248,21 +249,25 @@ const UI = {
       return;
     }
     const all = [...suggestions, ...results];
-    const label = text => html`<p class="results-label">${text}</p>`;
+    const label = text => ({ key: `label:${text}`, html: html`<p class="results-label">${text}</p>` });
     // With nothing from OMDb, the suggestions are the best guess at what you meant
     const didYouMean = state === 'done' && !results.length && suggestions.length;
-    const footer = state === 'short' ? html`<p class="hint">Keep typing to search everything…</p>`
-      : state === 'searching' ? html`<p class="hint">Searching…</p>`
-        : (state === 'done' ? !all.length : state) && emptyMessage ? html`<p class="hint">${emptyMessage}</p>` : '';
-    const missing = state === 'done' && !all.length && !TMDB.hasKey() && html`<p class="hint">Still not here? A free TMDB key in Settings searches more titles, or add it by hand.</p>`;
-    const rows = list => list.map(result => this.resultHTML(result, all.indexOf(result)));
-    els.addResults.innerHTML = html`
-      ${suggestions.length > 0 && label(didYouMean ? 'Did you mean' : 'Suggestions')}
-      ${rows(suggestions)}
-      ${results.length > 0 && suggestions.length > 0 && label('More results')}
-      ${rows(results)}
-      ${footer}
-      ${missing}`;
+    const footer = state === 'short' ? 'Keep typing to search everything…'
+      : state === 'searching' ? 'Searching…'
+        : (state === 'done' ? !all.length : state) && emptyMessage;
+    const missing = state === 'done' && !all.length && !TMDB.hasKey() && 'Still not here? A free TMDB key in Settings searches more titles, or add it by hand.';
+    const hint = text => ({ key: `hint:${text}`, html: html`<p class="hint">${text}</p>` });
+    const row = (result, at) => ({ key: result.imdbID || result.tmdb || result.listKey || result.id, html: this.resultHTML(result, at) });
+    // Drawn several times a search, as details and pictures arrive: only the
+    // rows they change are replaced
+    updateRows(els.addResults, [
+      suggestions.length > 0 && label(didYouMean ? 'Did you mean' : 'Suggestions'),
+      ...suggestions.map(row),
+      results.length > 0 && suggestions.length > 0 && label('More results'),
+      ...results.map((result, at) => row(result, suggestions.length + at)),
+      footer && hint(footer),
+      missing && hint(missing)
+    ].filter(Boolean));
   },
 
   resultHTML(result, index) {

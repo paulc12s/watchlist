@@ -81,7 +81,7 @@ const DELAY_MS = process.env.MAKE_IMPORT_DELAY_MS === undefined ? null : Number(
 // The app's own code: records, files, and the OMDb and TMDB clients
 function loadApp() {
   const context = vm.createContext({ console, fetch, AbortController, setTimeout, clearTimeout, URL, URLSearchParams, crypto });
-  const files = ['js/config.js', 'js/security.js', 'js/title.js', 'js/library.js', 'js/omdb.js', 'js/movie-api.js', 'js/review/config.js', 'js/review/tmdb.js'];
+  const files = ['js/config.js', 'js/security.js', 'js/title.js', 'js/library.js', 'js/net.js', 'js/omdb.js', 'js/movie-api.js', 'js/review/config.js', 'js/review/tmdb.js'];
   vm.runInContext(`${files.map(f => fs.readFileSync(path.join(ROOT, f), 'utf8')).join('\n')}\nthis.app = { CONFIG, Title, Library, OMDb, MovieAPI, TMDB, TMDB_CONFIG };`, context);
   const app = context.app;
   // Your own key alone: when it runs out, lookups stop rather than spending

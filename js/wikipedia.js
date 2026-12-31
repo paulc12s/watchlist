@@ -27,15 +27,11 @@ const Wikipedia = {
   async request(base, params) {
     const url = new URL(base);
     for (const [name, value] of Object.entries({ ...params, format: 'json', origin: '*' })) url.searchParams.set(name, value);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
-    try {
-      const response = await fetch(url, { signal: controller.signal });
+    return Net.within(this.TIMEOUT_MS, async signal => {
+      const response = await fetch(url, { signal });
       if (!response.ok) throw new Error(`Wikipedia error ${response.status}`);
-      return await response.json();
-    } finally {
-      clearTimeout(timer);
-    }
+      return response.json();
+    });
   },
 
   // The film or show with this IMDb ID, or null: { wiki, imdbID, title, year,

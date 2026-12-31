@@ -12,6 +12,8 @@ const DataSheet = {
   list: 'watchlist',
   // The row whose titles are showing: 'section:name', or ''
   opened: '',
+  // The titles behind each row on the sheet, by the same key
+  rowTitles: new Map(),
   // { honors, critics } once fetched; null for one that wouldn't load
   files: null,
   LISTS: {
@@ -32,13 +34,7 @@ const DataSheet = {
       const t = title && Library.get(title.dataset.title);
       if (t) return UI.openTitle(t);
       const row = event.target.closest('[data-row]');
-      if (!row) return;
-      const key = row.dataset.row;
-      this.opened = this.opened === key ? '' : key;
-      this.render();
-      // Redrawn, so focus goes back to the row that was pressed
-      const again = [...this.els.dataBody.querySelectorAll('[data-row]')].find(el => el.dataset.row === key);
-      if (again) again.focus({ preventScroll: true });
+      if (row) this.toggle(row.dataset.row);
     });
   },
 
@@ -63,6 +59,19 @@ const DataSheet = {
     this.els.dataBody.scrollTop = 0;
   },
 
+  // Opens a row's titles, or closes them, and closes any other row's. Nothing
+  // else on the sheet changes, so nothing else is redrawn
+  toggle(key) {
+    this.opened = this.opened === key ? '' : key;
+    this.els.dataBody.querySelectorAll('[data-row]').forEach(row => {
+      const open = row.dataset.row === this.opened;
+      if (row.getAttribute('aria-expanded') === String(open)) return;
+      row.setAttribute('aria-expanded', String(open));
+      if (open) row.insertAdjacentHTML('afterend', this.titlesHTML(this.rowTitles.get(key)));
+      else row.nextElementSibling.remove();
+    });
+  },
+
   // A file that wouldn't load is asked for again the next time it opens
   async loadFiles() {
     if (this.files && this.files.honors && this.files.critics) return;
@@ -77,6 +86,7 @@ const DataSheet = {
     const { test, empty } = this.LISTS[this.list];
     const titles = Library.all().filter(test);
     const scrolled = dataBody.scrollTop;
+    this.rowTitles.clear();
     dataBody.innerHTML = titles.length ? this.bodyHTML(titles) : html`<p class="hint">${empty}</p>`;
     // Bar widths are set here; the page's CSP doesn't allow inline style attributes
     dataBody.querySelectorAll('[data-width]').forEach(bar => { bar.style.width = `${bar.dataset.width}%`; });
@@ -126,6 +136,7 @@ const DataSheet = {
   },
 
   rowHTML(key, { name, titles, up, of }, most) {
+    this.rowTitles.set(key, titles);
     const count = titles.length;
     const open = this.opened === key;
     const width = n => (100 * n / most).toFixed(1);
@@ -142,8 +153,12 @@ const DataSheet = {
           </span>
           <span class="data-count">${rated ? `${up}/${count}` : count}</span>
         </button>
-        ${open && html`<ul class="film-list">${ItemManager.sorted(titles, 'title').map(t => this.titleHTML(t))}</ul>`}
+        ${open && this.titlesHTML(titles)}
       </li>`;
+  },
+
+  titlesHTML(titles) {
+    return html`<ul class="film-list">${ItemManager.sorted(titles, 'title').map(t => this.titleHTML(t))}</ul>`;
   },
 
   titleHTML(t) {

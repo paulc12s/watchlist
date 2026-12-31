@@ -129,6 +129,10 @@ const ListView = {
       return;
     }
     this.stale = false;
+    // Tags and platforms as their chips show them. They change only when your
+    // titles do, so typing in the search doesn't count them again. Rated's
+    // rows show neither
+    if (!this.compact) this.names = { tag: Library.labels('tag'), platform: Library.labels('platform') };
     this.renderTabs();
     this.renderOptions();
     this.renderChips();
@@ -216,8 +220,6 @@ const ListView = {
     const s = this.state;
     const titles = ItemManager.getFiltered(s);
     const list = this.els.list;
-    // Tags and platforms as their chips show them
-    const names = { tag: Library.labels('tag'), platform: Library.labels('platform') };
     // Searching finds your titles wherever they are: these are the ones this view doesn't show
     const others = s.quickSearch ? ItemManager.elsewhere(s.quickSearch, titles) : [];
     const label = text => ({ key: `label:${text}`, html: html`<h2 class="group-label">${text}</h2>` });
@@ -241,7 +243,7 @@ const ListView = {
       return;
     }
 
-    const row = t => ({ key: t.id, html: this.compact ? this.compactRowHTML(t) : this.rowHTML(t, names) });
+    const row = t => ({ key: t.id, html: this.compact ? this.compactRowHTML(t) : this.rowHTML(t) });
     if (s.filter === 'recent') {
       // Newest first, the Library's own order, rather than by priority
       updateRows(list, [label('Recently added'), ...titles.map(row), ...othersRows]);
@@ -276,8 +278,8 @@ const ListView = {
       </article>`;
   },
 
-  rowHTML(t, names) {
-    const name = (field, value) => (names[field].get(Title.cleanLabel(value).toLowerCase()) || { label: value }).label;
+  rowHTML(t) {
+    const name = (field, value) => (this.names[field].get(Title.cleanLabel(value).toLowerCase()) || { label: value }).label;
     const thumb = Title.thumb(t);
     const watched = !t.want;
     const typeIcon = Title.TYPE_ICONS[t.type];

@@ -58,16 +58,14 @@ const OMDb = {
     const url = new URL(CONFIG.API.OMDB_URL);
     url.searchParams.set('apikey', key);
     url.searchParams.set('i', 'tt0111161');
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
     let response, data;
     try {
-      response = await fetch(url, { signal: controller.signal });
-      data = await response.json().catch(() => null);
+      await Net.within(this.TIMEOUT_MS, async signal => {
+        response = await fetch(url, { signal });
+        data = await response.json().catch(() => null);
+      });
     } catch (error) {
       throw new Error(error.name === 'AbortError' ? 'OMDb timed out' : 'Could not reach OMDb');
-    } finally {
-      clearTimeout(timeoutId);
     }
     if (data && data.Response === 'True') return 'ok';
     if (data && /limit/i.test(data.Error || '')) return 'limit';
@@ -127,18 +125,14 @@ const OMDb = {
   },
 
   async timed(params) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), this.TIMEOUT_MS);
     let data;
     try {
-      data = await this.fetch(params, { signal: controller.signal });
+      data = await Net.within(this.TIMEOUT_MS, signal => this.fetch(params, { signal }));
     } catch (error) {
       console.error('OMDb request error:', error);
       throw new Error(error.name === 'AbortError'
         ? 'OMDb timed out. Please try again.'
         : 'Could not reach OMDb. Check your internet connection.');
-    } finally {
-      clearTimeout(timeoutId);
     }
     // Quota and key problems break every request, so report them instead of "not found"
     if (data.Response === 'False' && /limit|api key/i.test(data.Error || '')) {

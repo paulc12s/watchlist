@@ -16,6 +16,9 @@ const TMDB = {
   // Where to watch is for this country, as a two-letter code
   region: TMDB_CONFIG.REGION,
   REGION_SHAPE: /^[A-Z]{2}$/,
+  TIMEOUT_MS: 10000,
+  // Requests made at once for something that takes several
+  AT_ONCE: 4,
 
   hasKey() {
     return Boolean(this.key);
@@ -34,38 +37,33 @@ const TMDB = {
     if (!bearer) url.searchParams.set('api_key', this.key);
     for (const [name, value] of Object.entries(params)) url.searchParams.set(name, value);
 
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000);
-    let response;
+    const headers = bearer ? { Authorization: `Bearer ${this.key}` } : {};
+    let response, data;
     try {
-      response = await fetch(url, {
-        signal: controller.signal,
-        headers: bearer ? { Authorization: `Bearer ${this.key}` } : {}
+      await Net.within(this.TIMEOUT_MS, async signal => {
+        response = await fetch(url, { signal, headers });
+        if (response.ok) data = await response.json();
       });
     } catch (error) {
       throw new Error(error.name === 'AbortError' ? 'TMDB timed out' : 'Could not reach TMDB');
-    } finally {
-      clearTimeout(timeoutId);
     }
     if (response.status === 401) throw new Error('TMDB didn’t accept the key. Check it in Settings');
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`TMDB error ${response.status}`);
-    return response.json();
+    return data;
   },
 
-  // One list's shows: [{ key, title, year }], in TMDB's order
+  // One list's shows: [{ key, title, year }], in TMDB's order. The first page
+  // says how many there are; the rest are fetched together
   async listShows(list) {
-    const shows = [];
-    for (let page = 1; page <= TMDB_CONFIG.PAGES; page++) {
-      const data = await this.request(list.path, { ...list.params, page });
-      const results = (data && Array.isArray(data.results)) ? data.results : [];
-      for (const show of results) {
-        if (!Number.isInteger(show.id) || !show.name) continue;
-        shows.push({ key: TV_KEY_PREFIX + show.id, title: String(show.name).substring(0, 500), year: yearOf(show.first_air_date) });
-      }
-      if (!data || page >= (data.total_pages || 1)) break;
-    }
-    return shows;
+    const getPage = page => this.request(list.path, { ...list.params, page });
+    const first = await getPage(1);
+    const count = Math.min(TMDB_CONFIG.PAGES, (first && first.total_pages) || 1);
+    const rest = await Net.pool(Array.from({ length: count - 1 }, (_, at) => at + 2), this.AT_ONCE, getPage);
+    return [first, ...rest]
+      .flatMap(data => (data && Array.isArray(data.results) ? data.results : []))
+      .filter(show => Number.isInteger(show.id) && show.name)
+      .map(show => ({ key: TV_KEY_PREFIX + show.id, title: String(show.name).substring(0, 500), year: yearOf(show.first_air_date) }));
   },
 
   async details(key) {
@@ -111,12 +109,31 @@ const TMDB = {
     };
   },
 
+  // What a title's sheet asks TMDB for as it opens (its trailer, services and
+  // dates, in every country), by IMDb ID, or null if TMDB doesn't have it. One
+  // request for all of it, kept for the visit; a failure isn't
+  extras: new Map(),
+  about(imdbID) {
+    if (!this.extras.has(imdbID)) {
+      const asked = this.lookUpAbout(imdbID);
+      this.extras.set(imdbID, asked);
+      asked.catch(() => this.extras.delete(imdbID));
+    }
+    return this.extras.get(imdbID);
+  },
+
+  async lookUpAbout(imdbID) {
+    const entry = await this.find(imdbID);
+    if (!entry) return null;
+    const [media, id] = entry.tmdb.split(':');
+    return this.request(`/${media}/${encodeURIComponent(id)}`,
+      { append_to_response: media === 'movie' ? 'videos,watch/providers,release_dates' : 'videos,watch/providers' });
+  },
+
   // The YouTube ID of a film or show's trailer, by IMDb ID, or ''
   async trailer(imdbID) {
-    const entry = await this.find(imdbID);
-    if (!entry) return '';
-    const [media, id] = entry.tmdb.split(':');
-    return this.parseTrailer(await this.request(`/${media}/${encodeURIComponent(id)}/videos`));
+    const data = await this.about(imdbID);
+    return this.parseTrailer(data && data.videos);
   },
 
   // Trailers only (not teasers or clips), the studio's own before others',
@@ -148,11 +165,7 @@ const TMDB = {
   // Where a title can be watched in a country, by IMDb ID, or null
   // if TMDB doesn't have it. JustWatch's data, which has to be credited
   async where(imdbID, region = this.region) {
-    const entry = await this.find(imdbID);
-    if (!entry) return null;
-    const [media, id] = entry.tmdb.split(':');
-    const data = await this.request(`/${media}/${encodeURIComponent(id)}`,
-      { append_to_response: media === 'movie' ? 'watch/providers,release_dates' : 'watch/providers' });
+    const data = await this.about(imdbID);
     return data ? this.parseWhere(data, region) : null;
   },
 

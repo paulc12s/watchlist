@@ -5,14 +5,11 @@
 // through TMDB, for the country chosen in Settings (TMDB.region); TMDB requires JustWatch to be named
 // beside them. Needs a TMDB key, and shows nothing without one.
 //
-// Looked up once a visit, and never saved with a title, exported, or written
+// Looked up once a visit (TMDB.about), and never saved with a title, exported, or written
 // to the platform you enter yourself, which stays as you typed it.
 // ============================================================================
 
 const WhereToWatch = {
-  // Lookups made this visit, by country and IMDb ID: promises of TMDB.where's answer
-  lookups: new Map(),
-
   applies(t) {
     return Boolean(t && t.type !== 'youtube' && /^tt\d{7,10}$/.test(t.imdbID || '') && TMDB.hasKey());
   },
@@ -38,20 +35,8 @@ const WhereToWatch = {
     }, true);
     // A sheet redrawn meanwhile has its own slot
     const show = body => { if (slot.isConnected) slot.innerHTML = body; };
-    this.lookup(t.imdbID).then(found => show(this.bodyHTML(found)),
+    TMDB.where(t.imdbID).then(found => show(this.bodyHTML(found)),
       () => show(html`<p class="where-none">Couldn’t check where to watch</p>`));
-  },
-
-  // A failure is asked again next time
-  lookup(imdbID) {
-    const key = `${TMDB.region}:${imdbID}`;
-    if (!this.lookups.has(key)) {
-      this.lookups.set(key, TMDB.where(imdbID).catch(error => {
-        this.lookups.delete(key);
-        throw error;
-      }));
-    }
-    return this.lookups.get(key);
   },
 
   // '2027-01-14' as a date where you are, not midnight UTC (the day before, in the US)
