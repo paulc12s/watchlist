@@ -81,6 +81,16 @@ async function serve(context) {
           GB: { flatrate: [{ provider_name: 'BritBox', display_priority: 1 }] } } },
         release_dates: { results: [{ iso_3166_1: 'US', release_dates: [{ type: 4, release_date: '2099-01-14T00:00:00.000Z', note: 'Peacock' }] }] } } });
     }
+    // Someone's name finds them, and then what they made
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/search/multi' && /rector/i.test(url.searchParams.get('query'))) {
+      return route.fulfill({ json: { results: [{ media_type: 'person', id: 9, name: 'Dee Rector', known_for_department: 'Directing', profile_path: '/dee.jpg',
+        known_for: [{ media_type: 'movie', id: 42, title: FILM.Title, release_date: '2001-06-01' }] }] } });
+    }
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/person/9/combined_credits') {
+      return route.fulfill({ json: { crew: [{ media_type: 'movie', id: 42, title: FILM.Title, release_date: '2001-06-01', job: 'Director', vote_count: 900, poster_path: '/t.jpg' },
+        { media_type: 'movie', id: 43, title: 'Early Work', release_date: '1995-01-01', job: 'Director', vote_count: 10 }], cast: [] } });
+    }
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42/external_ids') return route.fulfill({ json: { imdb_id: FILM.imdbID } });
     // Otherwise empty lists and no matches: enough for a device with a key
     if (url.hostname === 'api.themoviedb.org') return route.fulfill({ json: { results: [], total_pages: 1, movie_results: [], tv_results: [] } });
     if (url.hostname === 'www.wikidata.org' || url.hostname === 'en.wikipedia.org') return route.fulfill({ json: { search: [], query: { search: [] } } });

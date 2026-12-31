@@ -114,12 +114,17 @@ const TMDB = {
   // request for all of it, kept for the visit; a failure isn't
   extras: new Map(),
   about(imdbID) {
-    if (!this.extras.has(imdbID)) {
-      const asked = this.lookUpAbout(imdbID);
-      this.extras.set(imdbID, asked);
-      asked.catch(() => this.extras.delete(imdbID));
+    return this.keep(this.extras, imdbID, () => this.lookUpAbout(imdbID));
+  },
+
+  // An answer kept for the visit in map; a failure is asked again next time
+  keep(map, key, ask) {
+    if (!map.has(key)) {
+      const asked = ask();
+      map.set(key, asked);
+      asked.catch(() => map.delete(key));
     }
-    return this.extras.get(imdbID);
+    return map.get(key);
   },
 
   async lookUpAbout(imdbID) {
@@ -286,6 +291,56 @@ const TMDB = {
       .filter((r, at, all) => r.note || all.findIndex(other => !other.note) === at)
       .slice(0, 3).map(r => ({ label: 'Digital release', day: r.day, note: r.note }));
     return [...theaters, ...digital].sort((a, b) => a.day.localeCompare(b.day));
+  },
+
+  // ---- People -------------------------------------------------------------------
+
+  // A person in TMDB's search results: { person: TMDB's id, name, job, known:
+  // [titles], photo }, or null for anything else, or anyone with nothing to show
+  parsePerson(item) {
+    if (!item || item.media_type !== 'person' || !Number.isInteger(item.id) || item.adult === true) return null;
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 100) : '';
+    const known = (Array.isArray(item.known_for) ? item.known_for : [])
+      .map(work => this.parseEntry(work, work && work.media_type)).filter(Boolean).map(work => work.title);
+    if (!name || !known.length) return null;
+    return {
+      person: item.id, name, known,
+      job: { Acting: 'Actor', Directing: 'Director', Writing: 'Writer' }[item.known_for_department] || '',
+      photo: typeof item.profile_path === 'string' && /^\/[\w.-]+$/.test(item.profile_path) ? `https://image.tmdb.org/t/p/w185${item.profile_path}` : ''
+    };
+  },
+
+  // Everything someone directed, created or acted in, as search entries with
+  // their role. One request a person, kept for the visit
+  works: new Map(),
+  worksOf(person) {
+    return this.keep(this.works, person, async () => this.parseWorks(await this.request(`/person/${encodeURIComponent(person)}/combined_credits`)));
+  },
+
+  // Best known first (the most votes). News, talk and reality shows, and
+  // single-episode guest parts, would bury the rest
+  NOT_WORKS: [10763, 10764, 10767],
+  MAX_WORKS: 60,
+  parseWorks(data) {
+    const list = part => (data && Array.isArray(data[part]) ? data[part] : []);
+    const works = new Map();
+    const add = (item, role) => {
+      const entry = this.parseEntry(item, item && item.media_type);
+      if (!entry || item.adult === true || (Array.isArray(item.genre_ids) && item.genre_ids.some(id => this.NOT_WORKS.includes(id)))) return;
+      const votes = Number.isInteger(item.vote_count) ? item.vote_count : 0;
+      if (!works.has(entry.tmdb)) works.set(entry.tmdb, { entry, votes, roles: new Set() });
+      if (role) works.get(entry.tmdb).roles.add(role);
+    };
+    for (const item of list('crew')) {
+      if (item && (item.job === 'Director' || item.job === 'Creator')) add(item, item.job);
+    }
+    for (const item of list('cast')) {
+      if (item && item.media_type === 'tv' && item.episode_count === 1) continue;
+      const character = item && typeof item.character === 'string' ? item.character.trim().slice(0, 100) : '';
+      add(item, character && `as ${character}`);
+    }
+    return [...works.values()].sort((a, b) => b.votes - a.votes).slice(0, this.MAX_WORKS)
+      .map(({ entry, roles }) => ({ ...entry, role: [...roles].join(' · ') }));
   },
 
   // Who's in a film or show, by IMDb ID: [{ name, character }], billing

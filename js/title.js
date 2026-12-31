@@ -97,6 +97,11 @@ const Title = {
     return { bySeason, ...(this.isSeen(t) ? {} : { verdict, stars }) };
   },
 
+  // The names in a director or actors field ("Joel Coen, Ethan Coen")
+  names(text) {
+    return String(text || '').split(',').map(name => name.trim()).filter(Boolean);
+  },
+
   // Tags and platforms: no leading #, single spaces. Library.labelName then
   // gives each label one spelling on every save
   cleanLabel(value) {

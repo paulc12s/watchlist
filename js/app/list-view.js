@@ -223,11 +223,18 @@ const ListView = {
     // Searching finds your titles wherever they are: these are the ones this view doesn't show
     const others = s.quickSearch ? ItemManager.elsewhere(s.quickSearch, titles) : [];
     const label = text => ({ key: `label:${text}`, html: html`<h2 class="group-label">${text}</h2>` });
-    const othersRows = others.length ? [label('Elsewhere in your titles'),
-      ...others.map(t => ({ key: `found:${t.id}`, html: this.foundRowHTML(t) }))] : [];
-    if (!titles.length && others.length) {
+    const listed = (t, person) => (this.compact ? this.compactRowHTML(t, person) : this.rowHTML(t, person));
+    // Titles found by who made them or is in them come after those found by name
+    const people = s.quickSearch ? ItemManager.byPerson(s, [...titles, ...others]) : [];
+    const othersRows = [
+      ...(others.length ? [label('Elsewhere in your titles')] : []),
+      ...others.map(t => ({ key: `found:${t.id}`, html: this.foundRowHTML(t) })),
+      ...(people.length ? [label('By director or cast')] : []),
+      ...people.map(({ t, name, here }) => ({ key: `person:${t.id}`, html: here ? listed(t, name) : this.foundRowHTML(t, name) }))
+    ];
+    if (!titles.length && othersRows.length) {
       const note = { key: 'note', html: html`<p class="hint list-note">Nothing in this list matches “${s.quickSearch}”.</p>` };
-      updateRows(list, [note, ...othersRows]);
+      updateRows(list, [...(people.some(p => p.here) ? [] : [note]), ...othersRows]);
       return;
     }
     if (!titles.length) {
@@ -243,7 +250,7 @@ const ListView = {
       return;
     }
 
-    const row = t => ({ key: t.id, html: this.compact ? this.compactRowHTML(t) : this.rowHTML(t) });
+    const row = t => ({ key: t.id, html: listed(t) });
     if (s.filter === 'recent') {
       // Newest first, the Library's own order, rather than by priority
       updateRows(list, [label('Recently added'), ...titles.map(row), ...othersRows]);
@@ -260,11 +267,12 @@ const ListView = {
   },
 
   // A search match from outside this view: where it stands with you, and a
-  // tap opens its sheet, the same one + opens for a title you have
-  foundRowHTML(t) {
+  // tap opens its sheet, the same one + opens for a title you have.
+  // person, here and below: who it was found by, if that's how
+  foundRowHTML(t, person = '') {
     const typeIcon = Title.TYPE_ICONS[t.type] || 'film';
     const status = Title.statusLabel(t) || 'In your titles';
-    const meta = [t.year, t.genres[0]].filter(Boolean);
+    const meta = [t.year, t.genres[0], person].filter(Boolean);
     return html`
       <article class="title-row rated-row found-row" data-id="${t.id}">
         <button type="button" class="row-poster" data-action="web" aria-label="${t.type === 'youtube' ? 'Watch' : 'Search the web for'} ${t.title}">
@@ -278,12 +286,12 @@ const ListView = {
       </article>`;
   },
 
-  rowHTML(t) {
+  rowHTML(t, person = '') {
     const name = (field, value) => (this.names[field].get(Title.cleanLabel(value).toLowerCase()) || { label: value }).label;
     const thumb = Title.thumb(t);
     const watched = !t.want;
     const typeIcon = Title.TYPE_ICONS[t.type];
-    const meta = [t.year, t.genres[0], t.imdbRating && `★ ${Title.formatRating(t.imdbRating)}`, t.type === 'youtube' && t.duration].filter(Boolean);
+    const meta = [t.year, t.genres[0], t.imdbRating && `★ ${Title.formatRating(t.imdbRating)}`, t.type === 'youtube' && t.duration, person].filter(Boolean);
     return html`
       <article class="title-row" data-id="${t.id}">
         <button type="button" class="row-poster" data-action="web" aria-label="${t.type === 'youtube' ? 'Watch' : 'Search the web for'} ${t.title}">
@@ -314,11 +322,11 @@ const ListView = {
   },
 
   // Rated: a compact row with your verdict as one badge; tap to change it
-  compactRowHTML(t) {
+  compactRowHTML(t, person = '') {
     const thumb = Title.thumb(t);
     const loved = Title.isLoved(t);
     const typeIcon = Title.TYPE_ICONS[t.type];
-    const meta = [t.year, t.genres[0], t.imdbRating && `IMDb ${Title.formatRating(t.imdbRating)}`].filter(Boolean);
+    const meta = [t.year, t.genres[0], t.imdbRating && `IMDb ${Title.formatRating(t.imdbRating)}`, person].filter(Boolean);
     const verdict = Title.statusLabel(t);
     const seasons = t.bySeason.filter(s => s.verdict).length;
     if (seasons) meta.push(`${seasons} season${seasons === 1 ? '' : 's'} rated`);

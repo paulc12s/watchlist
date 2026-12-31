@@ -204,7 +204,7 @@ const TitleSearch = {
   // One routine for both searches (review's Choose a list, and the add sheet):
   // suggestions at once, then OMDb's results once typing pauses (from
   // WILDCARD_MIN letters, or an IMDb link), without the ones already
-  // suggested. update({ query, suggestions, results, state, tooMany }) is
+  // suggested. update({ query, suggestions, results, people, state, tooMany }) is
   // called whenever there's more to show; state is '' (nothing typed),
   // 'short' (keep typing), 'searching', 'done', or an error message. A newer
   // search, or cancel(), drops what an older one would have shown.
@@ -233,9 +233,10 @@ const TitleSearch = {
             const fresh = list => list.filter(r => (r.imdbID || r.tmdb) && !shown.has(r.imdbID) && !shown.has(r.tmdb));
             // OMDb's at once; the slower sources add to them
             update({ query, suggestions, results: fresh(results), state: 'searching', tooMany });
-            const all = await this.withMore(query, type, results);
+            let people = [];
+            const all = await this.withMore(query, type, results, found => { people = found; });
             if (mine !== seq) return;
-            update({ query, suggestions, results: fresh(all), state: 'done', tooMany });
+            update({ query, suggestions, results: fresh(all), people, state: 'done', tooMany });
           } catch (error) {
             if (mine === seq) update({ query, suggestions, results: [], state: error.message });
           }
@@ -248,7 +249,9 @@ const TitleSearch = {
   // missing many titles, and can hold an out-of-date record for an IMDb ID (a
   // film of another name), so for an IMDb link an answer that disagrees
   // replaces it. A problem with either just leaves what the others found.
-  async withMore(query, type, results) {
+  // TMDB's answer has people in it too: any with the name typed go to onPeople
+  MAX_PEOPLE: 2,
+  async withMore(query, type, results, onPeople = () => {}) {
     const { imdbID, title, year } = MovieAPI.parseQuery(query);
     const hasTmdb = typeof TMDB !== 'undefined' && TMDB.hasKey();
     const attempt = async ask => {
@@ -267,7 +270,11 @@ const TitleSearch = {
       attempt(() => Wikipedia.search(title)),
       hasTmdb ? attempt(() => TMDB.request('/search/multi', { query: title })) : null
     ]);
-    const fromTmdb = (tmdb && Array.isArray(tmdb.results) ? tmdb.results : []).map(item => TMDB.parseEntry(item, item && item.media_type)).filter(Boolean);
+    const listed = tmdb && Array.isArray(tmdb.results) ? tmdb.results : [];
+    const typed = this.normalize(title);
+    onPeople(listed.map(item => TMDB.parsePerson(item))
+      .filter(found => found && MovieAPI.nameMatches(this.normalize(found.name), typed)).slice(0, this.MAX_PEOPLE));
+    const fromTmdb = listed.map(item => TMDB.parseEntry(item, item && item.media_type)).filter(Boolean);
     const same = r => `${this.normalize(r.title)}|${parseInt(r.year, 10) || ''}`;
     const known = new Map();
     const remember = r => [r.imdbID, same(r)].filter(Boolean).forEach(id => known.set(id, r));
@@ -309,6 +316,14 @@ const TitleSearch = {
     const tmdb = found.tmdb ? await TMDB.titleDetails(found.tmdb).catch(() => null) : null;
     if (tmdb) return { ...tmdb, imdbID: tmdb.imdbID || found.imdbID, poster: tmdb.poster || found.poster, plot: tmdb.plot || found.plot || '' };
     return found.wiki ? found : omdb;
+  },
+
+  // TMDB's entries have no IMDb ID until one is picked, so yours among them are
+  // told by name, year and type, and given your title's id (see owned)
+  markOwned(entries) {
+    const key = t => `${this.normalize(t.title)}|${t.year}|${t.type}`;
+    const yours = new Map(Library.all().map(t => [key(t), t.id]));
+    return entries.map(entry => (yours.has(key(entry)) ? { ...entry, id: yours.get(key(entry)) } : entry));
   },
 
   // Your title a suggestion or search result is, if it's one of yours

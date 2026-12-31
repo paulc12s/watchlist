@@ -161,7 +161,7 @@ const ItemManager = {
   // What's typed in a list's search matches a title's words in order,
   // ignoring case, accents and punctuation ("spiderman" finds Spider-Man),
   // with a year or an IMDb link narrowing it. Only if none of your titles
-  // match that way are typos forgiven (TitleSearch's matching), so a near
+  // match that way, nor anyone in them (byPerson), are typos forgiven (TitleSearch's matching), so a near
   // miss never crowds out the title you meant.
   searchTest(query) {
     const parsed = MovieAPI.parseQuery(query);
@@ -176,32 +176,66 @@ const ItemManager = {
       return name.includes(text) || letters.includes(squashed);
     };
     if (typeof TitleSearch === 'undefined' || Library.all().some(strict)) return strict;
+    const person = this.personTest(query);
+    if (Library.all().some(t => person(t))) return strict;
     const typed = text.split(' ');
     return t => (!year || Number(t.year) === year) &&
       TitleSearch.score(typed, { words: this.searchName(t).name.split(' ').filter(Boolean) }) > 0;
   },
 
-  // A title's name as searches compare it, with and without spaces. Every key
-  // typed compares every title, so it's worked out once, and again if renamed
+  // Who directed or is in a title and has the name typed, as a function
+  // giving that name, or ''. A year narrows it, as it does titles
+  personTest(query) {
+    const { title, year } = MovieAPI.parseQuery(query);
+    const typed = MovieAPI.normalizeTitle(title || '');
+    return t => {
+      if (!typed || (year && Number(t.year) !== Number(year))) return '';
+      const found = this.searchName(t).people.find(({ text }) => MovieAPI.nameMatches(text, typed));
+      return found ? found.name : '';
+    };
+  },
+
+  // Your titles with a person you searched for, leaving out those already
+  // found by title: [{ t, name, here }], the ones this view lists (here) first
+  PEOPLE_ROWS: 50,
+  byPerson(view, found) {
+    const person = this.personTest(view.quickSearch);
+    const already = new Set(found);
+    const matches = Library.all().filter(t => !already.has(t) && !this.isSetAside(t) && person(t));
+    if (!matches.length) return [];
+    const inView = new Set(this.getFiltered({ ...view, quickSearch: '' }));
+    const rows = this.sorted(matches, 'recent').map(t => ({ t, name: person(t), here: inView.has(t) }));
+    return [...rows.filter(r => r.here), ...rows.filter(r => !r.here)].slice(0, this.PEOPLE_ROWS);
+  },
+
+  // A title as searches compare it: its name, with and without spaces, and its
+  // director and cast. Every key typed compares every title, so it's worked
+  // out once, and again if any of them change
   searchNames: new WeakMap(),
   searchName(t) {
     let known = this.searchNames.get(t);
-    if (!known || known.title !== t.title) {
+    if (!known || known.title !== t.title || known.director !== t.director || known.actors !== t.actors) {
       const name = MovieAPI.normalizeTitle(t.title);
-      known = { title: t.title, name, squashed: name.replace(/ /g, '') };
+      known = {
+        title: t.title, director: t.director, actors: t.actors, name, squashed: name.replace(/ /g, ''),
+        people: [...Title.names(t.director), ...Title.names(t.actors)].map(person => ({ name: person, text: MovieAPI.normalizeTitle(person) }))
+      };
       this.searchNames.set(t, known);
     }
     return known;
   },
 
+  // A title you skipped in review stays out of searches, unless it's on your list to watch
+  isSetAside(t) {
+    return t.verdict === 'skip' && !t.want;
+  },
+
   // Your titles matching a search that a view doesn't show (another list,
-  // or hidden by its tabs, verdicts or chips), most recently rated first.
-  // A title you skipped in review stays out, unless it's on your list to watch
+  // or hidden by its tabs, verdicts or chips), most recently rated first
   elsewhere(query, shown) {
     const test = this.searchTest(query);
     const inView = new Set(shown);
-    const skipped = t => t.verdict === 'skip' && !t.want;
-    return this.sorted(Library.all().filter(t => !inView.has(t) && !skipped(t) && test(t)), 'recent').slice(0, 20);
+    return this.sorted(Library.all().filter(t => !inView.has(t) && !this.isSetAside(t) && test(t)), 'recent').slice(0, 20);
   },
 
   // ---- Chips ---------------------------------------------------------------------

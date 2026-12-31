@@ -35,13 +35,9 @@ const Stats = {
     return rows.sort((a, b) => b.titles.length - a.titles.length || a.name.localeCompare(b.name));
   },
 
-  names(text) {
-    return String(text || '').split(',').map(name => name.trim()).filter(Boolean);
-  },
-
   compute(titles) {
     const rated = titles.filter(t => t.imdbRating);
-    const people = field => this.mostFirst(this.tally(titles, t => this.names(t[field])))
+    const people = field => this.mostFirst(this.tally(titles, t => Title.names(t[field])))
       .filter(r => r.titles.length >= this.MIN_PERSON_TITLES).slice(0, this.MAX_PEOPLE);
     return {
       total: titles.length,

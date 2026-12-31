@@ -781,6 +781,13 @@ body[data-mode="review"] #dataButton {
   object-fit: cover;
 }
 
+/* Someone rather than something: a round picture */
+.result-person > img,
+.result-person .poster-blank {
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
 .result-text {
   display: flex;
   flex-direction: column;

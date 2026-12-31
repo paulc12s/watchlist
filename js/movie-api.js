@@ -154,6 +154,14 @@ const MovieAPI = {
       .trim();
   },
 
+  // Whether a person's name is one typed: its words in order, the last perhaps
+  // unfinished ("gerwig", "de nir"). Whole words only and no typos forgiven, as
+  // people come second to titles. Both are normalized (normalizeTitle)
+  NAME_MIN: 3,
+  nameMatches(name, typed) {
+    return typed.length >= this.NAME_MIN && ` ${name}`.includes(` ${typed}`);
+  },
+
   // Details with the whole plot (OMDb.fullDetails), kept like getDetails'
   fullCache: new Map(),
 
