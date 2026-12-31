@@ -60,21 +60,22 @@ const TitleSearch = {
   async refreshRecent() {
     if (typeof TMDB === 'undefined' || !TMDB.hasKey()) return;
     if (this.recent && Date.now() - this.recent.fetchedDate < this.RECENT_MAX_AGE_MS) return;
-    const titles = new Map();
+    const pages = this.RECENT_LISTS.flatMap(([path, count]) => Array.from({ length: count }, (_, at) => ({ path, page: at + 1 })));
     try {
-      for (const [path, pages] of this.RECENT_LISTS) {
-        for (let page = 1; page <= pages; page++) {
-          const data = await TMDB.request(path, { page });
-          for (const item of (data && Array.isArray(data.results) ? data.results : [])) {
-            const parsed = TMDB.parseEntry(item, path.startsWith('/tv') ? 'tv' : path.startsWith('/movie') ? 'movie' : item.media_type);
-            if (parsed && !titles.has(parsed.tmdb)) titles.set(parsed.tmdb, parsed);
-          }
-        }
-      }
+      await Net.pool(pages, TMDB.AT_ONCE, async wanted => { wanted.data = await TMDB.request(wanted.path, { page: wanted.page }); });
     } catch (error) {
+      // What did arrive will do
       console.warn('Recent titles not refreshed:', error.message);
-      if (!titles.size) return;
     }
+    // In the lists' order, whichever page came first
+    const titles = new Map();
+    for (const { path, data } of pages) {
+      for (const item of (data && Array.isArray(data.results) ? data.results : [])) {
+        const parsed = TMDB.parseEntry(item, path.startsWith('/tv') ? 'tv' : path.startsWith('/movie') ? 'movie' : item.media_type);
+        if (parsed && !titles.has(parsed.tmdb)) titles.set(parsed.tmdb, parsed);
+      }
+    }
+    if (!titles.size) return;
     this.recent = { fetchedDate: Date.now(), titles: [...titles.values()].slice(0, 500) };
     this.index = null;
     Store.scheduleSave(this.RECENT_KEY, () => this.recent);

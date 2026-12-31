@@ -3,15 +3,12 @@
 // The Trailer link beside a title's summary, in the add sheet and a title's
 // sheet (js/app/sheets.js). It works as soon as it's drawn, as a YouTube
 // search, and becomes the trailer itself once TMDB has named one (with a key;
-// two requests a title, once a visit). A plain link whose address improves,
+// TMDB.about, once a visit). A plain link whose address improves,
 // not a lookup on the tap: browsers block tabs opened after a wait.
 // Nothing here is saved with a title or exported.
 // ============================================================================
 
 const Trailers = {
-  // Lookups made this visit, by IMDb ID: promises of a video ID, or ''
-  lookups: new Map(),
-
   // Films and shows; a YouTube video is its own link
   applies(t) {
     return Boolean(t && t.title && t.type !== 'youtube');
@@ -44,12 +41,6 @@ const Trailers = {
   // (asked again next time)
   lookup(imdbID) {
     if (!imdbID || !TMDB.hasKey()) return Promise.resolve('');
-    if (!this.lookups.has(imdbID)) {
-      this.lookups.set(imdbID, TMDB.trailer(imdbID).catch(() => {
-        this.lookups.delete(imdbID);
-        return '';
-      }));
-    }
-    return this.lookups.get(imdbID);
+    return TMDB.trailer(imdbID).catch(() => '');
   }
 };

@@ -69,14 +69,12 @@ async function serve(context) {
     if (url.hostname === 'api.themoviedb.org' && url.pathname === `/3/find/${FILM.imdbID}`) {
       return route.fulfill({ json: { movie_results: [{ id: 42, title: FILM.Title, release_date: '2001-06-01' }], tv_results: [] } });
     }
-    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42/videos') {
-      return route.fulfill({ json: { results: [{ site: 'YouTube', type: 'Trailer', official: true, key: 'trailer_042' }] } });
-    }
     if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/watch/providers/regions') {
       return route.fulfill({ json: { results: [{ iso_3166_1: 'GB', english_name: 'United Kingdom' }, { iso_3166_1: 'US', english_name: 'United States of America' }] } });
     }
     if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/movie/42') {
       return route.fulfill({ json: { id: 42, title: FILM.Title,
+        videos: { results: [{ site: 'YouTube', type: 'Trailer', official: true, key: 'trailer_042' }] },
         'watch/providers': { results: { US: { link: 'https://www.themoviedb.org/movie/42/watch?locale=US',
           flatrate: [{ provider_name: 'Netflix', display_priority: 1, logo_path: '/netflix.jpg' }],
           rent: [{ provider_name: 'Apple TV', display_priority: 2 }, { provider_name: 'Amazon Video', display_priority: 3 }] },

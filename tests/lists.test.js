@@ -728,3 +728,12 @@ test('taking an unrated title off the watchlist keeps it, with its details, off 
   UndoManager.undo();
   assert.deepEqual(inList('queue'), ['u'], 'undo puts it back');
 });
+
+test('search: a renamed title is found by its new name, not its old one', () => {
+  const { ItemManager, Library } = loadLists();
+  const { title } = Library.add({ title: 'Spider-Man', type: 'movie', want: true });
+  const found = quickSearch => ItemManager.getFiltered({ list: 'queue', filter: 'all', quickSearch }).length;
+  assert.equal(found('spiderman'), 1);
+  Library.change(title, { title: 'Amélie' });
+  assert.deepEqual([found('spiderman'), found('amelie')], [0, 1]);
+});

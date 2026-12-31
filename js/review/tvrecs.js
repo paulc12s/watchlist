@@ -24,7 +24,6 @@ const TV_REC = {
   PRIOR_VOTES: 200,
   // A show's TMDB vote count that counts as "everyone's seen it"
   POPULAR_VOTES: 20000,
-  CONCURRENCY: 4,
   BRIDGE_THEMES: 8,
   // Small next to theme matches: a tiebreak toward better-rated shows
   BRIDGE_QUALITY: 0.05,
@@ -70,7 +69,7 @@ const TvRecs = {
 
     // Shows imported from the watchlist only have an IMDb ID
     const unresolved = shows.filter(e => !e.tmdbId && !(e.imdbID in this.cache.find));
-    await pool(unresolved, async entry => {
+    await Net.pool(unresolved, TMDB.AT_ONCE, async entry => {
       const data = await TMDB.request(`/find/${encodeURIComponent(entry.imdbID)}`, { external_source: 'imdb_id' });
       requests++;
       const match = data && Array.isArray(data.tv_results) ? data.tv_results[0] : null;
@@ -79,7 +78,7 @@ const TvRecs = {
 
     const stale = [...new Set(shows.map(e => this.tmdbIdOf(e)).filter(Boolean))]
       .filter(id => !this.fresh(this.cache.recs[id]));
-    await pool(stale, async id => {
+    await Net.pool(stale, TMDB.AT_ONCE, async id => {
       let data = await TMDB.request(`/tv/${id}/recommendations`);
       requests++;
       if (!data || !Array.isArray(data.results) || !data.results.length) {
@@ -130,7 +129,7 @@ const TvRecs = {
     const picked = themes.filter(t => t.lift > 0).slice(0, TV_REC.BRIDGE_THEMES);
 
     const unknown = picked.filter(t => !(t.name in this.cache.keywords));
-    await pool(unknown, async theme => {
+    await Net.pool(unknown, TMDB.AT_ONCE, async theme => {
       const data = await TMDB.request('/search/keyword', { query: theme.name });
       requests++;
       const results = data && Array.isArray(data.results) ? data.results : [];
@@ -140,7 +139,7 @@ const TvRecs = {
 
     const withIds = picked.map(t => ({ ...t, keyword: this.cache.keywords[t.name] })).filter(t => t.keyword);
     const stale = withIds.filter(t => !this.fresh(this.cache.discover[t.keyword]));
-    await pool(stale, async theme => {
+    await Net.pool(stale, TMDB.AT_ONCE, async theme => {
       const data = await TMDB.request('/discover/tv', {
         with_keywords: theme.keyword, sort_by: 'vote_count.desc', without_genres: TMDB_CONFIG.EXCLUDED_GENRES
       });
@@ -202,13 +201,4 @@ function showItem(id, show) {
     popularity: Math.min(1, Math.log10(1 + votes) / Math.log10(TV_REC.POPULAR_VOTES)),
     tmdbRating: show.vote_average
   };
-}
-
-// Runs task over items, a few at a time
-async function pool(items, task) {
-  const queue = [...items];
-  const workers = Array.from({ length: Math.min(TV_REC.CONCURRENCY, queue.length) }, async () => {
-    while (queue.length) await task(queue.shift());
-  });
-  await Promise.all(workers);
 }

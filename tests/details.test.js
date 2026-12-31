@@ -111,7 +111,7 @@ test('trailer link: a YouTube search until TMDB names one; looked up once, and a
   setFetch(async url => {
     asked.push(new URL(url).pathname);
     if (down) throw new Error('offline');
-    const json = /\/find\//.test(url) ? { tv_results: [{ id: 7, name: 'A show' }] } : { results: [{ site: 'YouTube', type: 'Trailer', key: 'aaaaaaaaaaa' }] };
+    const json = /\/find\//.test(url) ? { tv_results: [{ id: 7, name: 'A show' }] } : { videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'aaaaaaaaaaa' }] } };
     return { ok: true, status: 200, json: async () => json };
   });
   assert.equal(await Trailers.lookup(t.imdbID), '');
@@ -122,7 +122,7 @@ test('trailer link: a YouTube search until TMDB names one; looked up once, and a
   asked.length = 0;
   assert.equal(await Trailers.lookup(t.imdbID), 'aaaaaaaaaaa');
   assert.equal(await Trailers.lookup(t.imdbID), 'aaaaaaaaaaa');
-  assert.deepEqual(asked, ['/3/find/tt1013752', '/3/tv/7/videos']);
+  assert.deepEqual(asked, ['/3/find/tt1013752', '/3/tv/7']);
 });
 
 const providers = (...names) => names.map((provider_name, at) => ({ provider_name, provider_id: at, display_priority: at }));
@@ -158,7 +158,7 @@ test('where to watch: dates still to come, for a film\'s digital release and a s
   assert.deepEqual(coming({ next_episode_to_air: null, first_air_date: '2027-02-01' }), [{ label: 'Starts', day: '2027-02-01', note: '' }]);
 });
 
-test('where to watch: needs a key; one lookup of the title shared with the trailer; a failure is asked again', async () => {
+test('where to watch: needs a key; one request shared with the trailer; a failure is asked again', async () => {
   const { TMDB, Trailers, WhereToWatch, setFetch } = loadDetails();
   const t = { title: 'Testfilm', type: 'movie', imdbID: 'tt0000042' };
   assert.equal(String(WhereToWatch.html(t)), '');
@@ -170,19 +170,19 @@ test('where to watch: needs a key; one lookup of the title shared with the trail
   setFetch(async url => {
     asked.push(new URL(url).pathname);
     if (down) throw new Error('offline');
-    const json = /\/find\//.test(url) ? { movie_results: [{ id: 42, title: 'Testfilm' }] } : { results: [], 'watch/providers': { results: {} } };
+    const json = /\/find\//.test(url) ? { movie_results: [{ id: 42, title: 'Testfilm' }] } : { videos: { results: [] }, 'watch/providers': { results: {} } };
     return { ok: true, status: 200, json: async () => json };
   });
-  await assert.rejects(WhereToWatch.lookup(t.imdbID));
+  await assert.rejects(TMDB.where(t.imdbID));
   down = false;
   asked.length = 0;
-  await Promise.all([Trailers.lookup(t.imdbID), WhereToWatch.lookup(t.imdbID), WhereToWatch.lookup(t.imdbID)]);
-  assert.deepEqual(asked.sort(), ['/3/find/tt0000042', '/3/movie/42', '/3/movie/42/videos']);
+  await Promise.all([Trailers.lookup(t.imdbID), TMDB.where(t.imdbID), TMDB.where(t.imdbID)]);
+  assert.deepEqual(asked, ['/3/find/tt0000042', '/3/movie/42']);
   assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers: [], coming: [] })), /Not listed/);
   assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers: [], coming: [{ label: 'Digital release', day: '2027-01-14', note: '<b>' }] })), /14.*2027.*&lt;b&gt;|2027.*&lt;b&gt;/);
 });
 
-test('where to watch: another region has its own services, dates and lookup', async () => {
+test('where to watch: another region has its own services and dates, from the same answer', async () => {
   const { TMDB, WhereToWatch, setFetch } = loadDetails();
   TMDB.key = 'k';
   let asked = 0;
@@ -195,14 +195,12 @@ test('where to watch: another region has its own services, dates and lookup', as
           release_dates: { results: [{ iso_3166_1: 'US', release_dates: digital('2099-01-01', 'Max') }, { iso_3166_1: 'GB', release_dates: digital('2099-02-02', 'Sky') }] } };
     return { ok: true, status: 200, json: async () => json };
   });
-  const seen = async () => { const w = await WhereToWatch.lookup('tt0000042'); return [w.region, w.offers[0].services[0].name, w.coming[0].note]; };
+  const seen = async () => { const w = await TMDB.where('tt0000042'); return [w.region, w.offers[0].services[0].name, w.coming[0].note]; };
   assert.deepEqual(plain(await seen()), ['US', 'Hulu', 'Max']);
+  asked = 0;
   TMDB.region = 'GB';
   assert.deepEqual(plain(await seen()), ['GB', 'BritBox', 'Sky']);
-  asked = 0;
-  TMDB.region = 'US';
-  assert.deepEqual(plain(await seen()), ['US', 'Hulu', 'Max']);
-  assert.equal(asked, 0, 'kept for each region');
+  assert.equal(asked, 0, 'one answer covers every region');
   assert.deepEqual(plain((await TMDB.regions()).map(r => r.code)), ['GB', 'US']);
 });
 

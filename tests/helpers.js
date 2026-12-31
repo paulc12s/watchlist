@@ -11,7 +11,7 @@ const vm = require('node:vm');
 const read = file => fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
 
 // The modules every part of the app shares, in page order
-const SHARED = ['js/config.js', 'js/security.js', 'js/title.js', 'js/store.js', 'js/library.js', 'js/omdb.js'];
+const SHARED = ['js/config.js', 'js/security.js', 'js/title.js', 'js/store.js', 'js/library.js', 'js/net.js', 'js/omdb.js'];
 
 function load(files, expose, globals = {}) {
   const context = vm.createContext({

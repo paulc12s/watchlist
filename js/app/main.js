@@ -48,7 +48,8 @@ const Main = {
       requestAnimationFrame(() => {
         pending = false;
         if (UI.renderedRevision !== Library.revision) UI.render();
-        ReviewUI.updateHeader();
+        // Review counts again when it's opened (setMode)
+        if (this.mode === 'review') ReviewUI.updateHeader();
         DataSheet.refresh();
         Backup.noteCount(Library.all().length);
         // Titles are back (an import): the notice that they'd gone has done its job

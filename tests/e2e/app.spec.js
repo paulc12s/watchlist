@@ -494,3 +494,19 @@ test('seasons on a title’s sheet: closed until wanted, rated one by one, and a
   await row(page, 'titleList', FILM.Title).locator('.row-main').click();
   await expect(panel).toBeHidden();
 });
+
+test('add search: a poster OMDb has isn’t looked for elsewhere too', async ({ app }) => {
+  const elsewhere = [];
+  app.on('request', request => {
+    if (/haswbstatement/.test(request.url())) elsewhere.push(request.url());
+  });
+  await app.locator('#addButton').click();
+  // The bundled films load as the sheet first opens
+  await app.waitForFunction(() => Object.keys(TitleSearch.lists).length > 0);
+  await app.locator('#addSearch').fill('stalker');
+  // A suggestion from the bundled films, which have no posters of their own
+  await expect(app.locator('#addResults .result img').first()).toHaveAttribute('src', /media-amazon/);
+  await expect(app.locator('#addResults')).not.toContainText('Searching…');
+  await app.waitForTimeout(300);
+  expect(elsewhere).toEqual([]);
+});

@@ -3,7 +3,7 @@
 // Item Management: the app's actions on your titles in Watchlist and Rated
 // Changes go through the shared Library (js/library.js); this adds status
 // messages, undo, which titles each list shows, sorting and filter chips.
-// Imports and exports are in Settings (js/review/ui.js).
+// Imports and exports are in Settings (js/app/settings-ui.js).
 //
 // The lists show titles on your list to watch (want) or seen (a thumb).
 // Titles only review mode cares about, such as skips, are kept but not shown.
@@ -115,10 +115,11 @@ const ItemManager = {
   },
 
   // Orders for every list but the queue (which groups by priority)
+  BY_TITLE: new Intl.Collator(undefined, { sensitivity: 'base', numeric: true }),
   SORTS: {
     recent: ['Recently rated', (a, b) => (b.reviewDate || b.updatedDate || '').localeCompare(a.reviewDate || a.updatedDate || '')],
     rating: ['Your rating', (a, b) => ItemManager.yourRating(b) - ItemManager.yourRating(a)],
-    title: ['Title A–Z', (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })],
+    title: ['Title A–Z', (a, b) => ItemManager.BY_TITLE.compare(a.title, b.title)],
     newest: ['Year, newest', (a, b) => (b.year || 0) - (a.year || 0)],
     oldest: ['Year, oldest', (a, b) => (a.year || 9999) - (b.year || 9999)],
     imdb: ['IMDb rating', (a, b) => (b.imdbRating || 0) - (a.imdbRating || 0)]
@@ -171,13 +172,26 @@ const ItemManager = {
     const squashed = text.replace(/ /g, '');
     const strict = t => {
       if (year && Number(t.year) !== year) return false;
-      const name = MovieAPI.normalizeTitle(t.title);
-      return name.includes(text) || name.replace(/ /g, '').includes(squashed);
+      const { name, squashed: letters } = this.searchName(t);
+      return name.includes(text) || letters.includes(squashed);
     };
     if (typeof TitleSearch === 'undefined' || Library.all().some(strict)) return strict;
     const typed = text.split(' ');
     return t => (!year || Number(t.year) === year) &&
-      TitleSearch.score(typed, { words: MovieAPI.normalizeTitle(t.title).split(' ').filter(Boolean) }) > 0;
+      TitleSearch.score(typed, { words: this.searchName(t).name.split(' ').filter(Boolean) }) > 0;
+  },
+
+  // A title's name as searches compare it, with and without spaces. Every key
+  // typed compares every title, so it's worked out once, and again if renamed
+  searchNames: new WeakMap(),
+  searchName(t) {
+    let known = this.searchNames.get(t);
+    if (!known || known.title !== t.title) {
+      const name = MovieAPI.normalizeTitle(t.title);
+      known = { title: t.title, name, squashed: name.replace(/ /g, '') };
+      this.searchNames.set(t, known);
+    }
+    return known;
   },
 
   // Your titles matching a search that a view doesn't show (another list,
