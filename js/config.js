@@ -19,7 +19,7 @@ const CONFIG = {
     // The shape of what's stored. Raise it when a version starts storing
     // something an older copy of the app would strip or misread (a new field,
     // a new type): a copy that finds a higher number than its own saves nothing
-    SCHEMA: 1,
+    SCHEMA: 2,
     SCHEMA_KEY: 'schema',
     // The titles as they were before the last import, cleanup or restore
     SNAPSHOT_KEY: 'titles_snapshot',

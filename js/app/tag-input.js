@@ -286,7 +286,7 @@ const TagInput = {
     this.sheet.classList.remove('tag-focus');
     this.sheetBody.scrollTop = this.scrolled;
     // The app never scrolls the page itself; undo any shift iOS made for the keyboard
-    window.scrollTo(0, 0);
+    StatusBarTap.settle();
   },
 
   // ---- The menu ---------------------------------------------------------------

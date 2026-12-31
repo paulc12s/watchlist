@@ -77,6 +77,7 @@
       <button type="button" role="tab" data-mode="review" aria-selected="false"><svg class="icon" aria-hidden="true"><use href="#i-cards"/></svg>Review</button>
     </div>
     <button type="button" class="icon-button" id="searchToggle" title="Search this list" aria-label="Search this list" aria-expanded="false" aria-controls="listSearchField"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></button>
+    <button type="button" class="icon-button" id="dataButton" title="Data about your titles" aria-label="Data about your titles" aria-haspopup="dialog"><svg class="icon" aria-hidden="true"><use href="#i-taste"/></svg></button>
     <button type="button" class="icon-button" id="addButton" title="Add a title" aria-label="Add a title"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
     <button type="button" class="icon-button" id="settingsButton" title="Settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
   </header>
@@ -203,6 +204,20 @@
   <div class="sheet-body" id="tasteBody"></div>
 </dialog>
 
+<dialog class="sheet" id="dataSheet" aria-labelledby="dataTitle">
+  <header class="sheet-header">
+    <h2 id="dataTitle">Data</h2>
+    <button type="button" class="icon-button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+  </header>
+  <div class="data-tabs">
+    <div class="segmented" id="dataTabs" role="tablist" aria-label="Which titles">
+      <button type="button" role="tab" data-list="watchlist" aria-selected="true">Watchlist</button>
+      <button type="button" role="tab" data-list="rated" aria-selected="false">Rated</button>
+    </div>
+  </div>
+  <div class="sheet-body" id="dataBody"></div>
+</dialog>
+
 <dialog class="sheet search-sheet" id="addSheet" aria-labelledby="addTitle">
   <header class="sheet-header">
     <h2 id="addTitle">Add a title</h2>
@@ -246,6 +261,7 @@
 
     <div class="add-options" id="addOptions" hidden>
       <div class="chosen" id="addChosen"></div>
+      <div class="add-seasons" id="addSeasons" hidden></div>
       <h3>Priority</h3>
       <div class="segmented" id="addPriority" role="radiogroup" aria-label="Priority">
           <button type="button" role="radio" data-priority="watching">Now</button>
@@ -291,6 +307,10 @@
       <button type="button" role="radio" data-stars="4" aria-label="4 stars"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
       <button type="button" role="radio" data-stars="5" aria-label="5 stars"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg></button>
     </div>
+    <details class="more-details seasons" id="titleSeasons" hidden>
+      <summary><svg class="icon tiny" aria-hidden="true"><use href="#i-chevron"/></svg>Seasons<span class="seasons-note" id="titleSeasonsNote"></span></summary>
+      <div id="titleSeasonRows"></div>
+    </details>
     <textarea id="titleNotes" rows="3" maxlength="1000" placeholder="Notes: what worked, what didn't" aria-label="Notes"></textarea>
     <h3>Priority</h3>
     <div class="segmented" id="titlePriority" role="radiogroup" aria-label="Priority">
@@ -454,13 +474,17 @@
 <script src="js/app/tag-input.js?v=__APP_VERSION__"></script>
 <script src="js/ui/toast.js?v=__APP_VERSION__"></script>
 <script src="js/ui/dialogs.js?v=__APP_VERSION__"></script>
+<script src="js/ui/status-bar-tap.js?v=__APP_VERSION__"></script>
 <script src="js/app/more-details.js?v=__APP_VERSION__"></script>
 <script src="js/app/trailers.js?v=__APP_VERSION__"></script>
 <script src="js/app/where.js?v=__APP_VERSION__"></script>
+<script src="js/app/seasons.js?v=__APP_VERSION__"></script>
 <script src="js/app/sheets.js?v=__APP_VERSION__"></script>
 <script src="js/app/old-pages.js?v=__APP_VERSION__"></script>
 <script src="js/app/settings.js?v=__APP_VERSION__"></script>
 <script src="js/app/settings-ui.js?v=__APP_VERSION__"></script>
+<script src="js/app/stats.js?v=__APP_VERSION__"></script>
+<script src="js/app/data-sheet.js?v=__APP_VERSION__"></script>
 <script src="js/app/main.js?v=__APP_VERSION__"></script>
 </body>
 </html>

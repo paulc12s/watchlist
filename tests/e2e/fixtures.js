@@ -24,6 +24,9 @@ const FILM = {
   BoxOffice: '$1,000,000', Poster: 'https://m.media-amazon.com/images/M/testfilm.jpg',
   Ratings: [{ Source: 'Rotten Tomatoes', Value: '91%' }]
 };
+// And the one show
+const SHOW = { Response: 'True', imdbID: 'tt0000077', Title: 'Seasonal', Year: '2015–', Type: 'series', Genre: 'Drama', totalSeasons: '3',
+  Plot: 'A show with seasons.', imdbRating: '8.1', Poster: 'https://m.media-amazon.com/images/M/seasonal.jpg' };
 const SHORT_PLOT = 'A short plot.';
 // Every bundled film, so review mode's cards get details that match them
 const CATALOG = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'categories.json'), 'utf8')).movies;
@@ -31,6 +34,10 @@ const FULL_PLOT = 'The whole plot, which goes on for much longer than the short 
 
 function omdb(url) {
   const q = url.searchParams;
+  if (q.get('i') === SHOW.imdbID || /seasonal/i.test(q.get('t') || '')) return SHOW;
+  if (/seasonal/i.test(q.get('s') || '')) {
+    return { Response: 'True', totalResults: '1', Search: [{ Title: SHOW.Title, Year: SHOW.Year, imdbID: SHOW.imdbID, Type: 'series', Poster: SHOW.Poster }] };
+  }
   if (q.get('s')) {
     return /testfilm/i.test(q.get('s'))
       ? { Response: 'True', totalResults: '1', Search: [{ Title: FILM.Title, Year: FILM.Year, imdbID: FILM.imdbID, Type: 'movie', Poster: FILM.Poster }] }
@@ -119,4 +126,4 @@ const row = (page, panel, title) => page.locator(`#${panel} .title-row`, { hasTe
 // The toast's text once it shows
 const toast = page => page.locator('#toast');
 
-module.exports = { test, expect: base.expect, FILM, SHORT_PLOT, FULL_PLOT, ORIGIN, addByHand, row, toast };
+module.exports = { test, expect: base.expect, FILM, SHOW, SHORT_PLOT, FULL_PLOT, ORIGIN, addByHand, row, toast };

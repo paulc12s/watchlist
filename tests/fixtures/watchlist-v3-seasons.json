@@ -1,0 +1,103 @@
+{
+  "app": "watchlist",
+  "version": 3,
+  "from": "watchlist",
+  "exportDate": "2026-12-31T02:14:30.593Z",
+  "appVersion": "dev",
+  "browser": {
+    "name": "Unknown",
+    "userAgent": ""
+  },
+  "count": 2,
+  "titles": [
+    {
+      "id": "fixture-show",
+      "title": "Severance",
+      "type": "series",
+      "year": 2022,
+      "imdbID": "tt11280740",
+      "youtubeID": "",
+      "tmdbId": null,
+      "genres": [
+        "Drama",
+        "Mystery"
+      ],
+      "director": "",
+      "actors": "",
+      "plot": "",
+      "poster": "",
+      "imdbRating": null,
+      "rated": "",
+      "rottenTomatoes": null,
+      "duration": "",
+      "priority": "high",
+      "tags": [
+        "Office"
+      ],
+      "platform": "Apple TV+",
+      "want": true,
+      "verdict": "up",
+      "stars": 4,
+      "review": "",
+      "rewatch": false,
+      "bySeason": [
+        {
+          "season": 1,
+          "want": false,
+          "verdict": "up",
+          "stars": 5,
+          "date": "2026-12-30T12:00:00.000Z"
+        },
+        {
+          "season": 2,
+          "want": false,
+          "verdict": "down",
+          "stars": 0,
+          "date": "2026-12-30T12:00:00.000Z"
+        },
+        {
+          "season": 3,
+          "want": true,
+          "verdict": "",
+          "stars": 0,
+          "date": "2026-12-30T12:00:00.000Z"
+        }
+      ],
+      "reviewDate": "2026-12-30T12:00:00.000Z",
+      "updatedDate": "2026-12-30T12:00:00.000Z",
+      "guessPct": null
+    },
+    {
+      "id": "fixture-film",
+      "title": "Arrival",
+      "type": "movie",
+      "year": 2016,
+      "imdbID": "tt2543164",
+      "youtubeID": "",
+      "tmdbId": null,
+      "genres": [
+        "Drama"
+      ],
+      "director": "",
+      "actors": "",
+      "plot": "",
+      "poster": "",
+      "imdbRating": null,
+      "rated": "",
+      "rottenTomatoes": null,
+      "duration": "",
+      "priority": "medium",
+      "tags": [],
+      "platform": "",
+      "want": true,
+      "verdict": "",
+      "stars": 0,
+      "review": "",
+      "rewatch": false,
+      "bySeason": [],
+      "reviewDate": "",
+      "updatedDate": "2026-12-30T12:00:00.000Z",
+      "guessPct": null
+    }
+  ]
+}

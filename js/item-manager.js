@@ -61,6 +61,7 @@ const ItemManager = {
   rate(id, thumb) {
     const item = Library.get(id);
     if (!item || (thumb !== 'up' && thumb !== 'down')) return;
+    if (this.rateWaiting(item, { verdict: thumb }, thumb === 'up' ? '👍' : '👎')) return;
     const previous = { ...item };
     const unrate = !item.want && Title.thumb(item) === thumb;
     Library.change(item, unrate ? { ...Title.UNRATED, want: true } : { verdict: thumb, want: false });
@@ -74,6 +75,7 @@ const ItemManager = {
   love(id) {
     const item = Library.get(id);
     if (!item) return;
+    if (this.rateWaiting(item, { verdict: 'up', stars: Title.LOVED_STARS }, '❤️')) return;
     const previous = { ...item };
     const unlove = Title.isLoved(item);
     Library.change(item, unlove ? { stars: 0 } : { verdict: 'up', want: false, stars: Title.LOVED_STARS });
@@ -81,6 +83,17 @@ const ItemManager = {
     UndoManager.push(unlove ? 'Watched: 👍' : 'Watched: ❤️', { type: 'edit', data: { id, previous } });
   },
 
+  // A show on the list for particular seasons: the rating is theirs, and the
+  // show comes off the list. Returns whether it was one
+  rateWaiting(item, rating, mark) {
+    const seasons = item.want ? Title.seasonsToWatch(item) : [];
+    if (!seasons.length) return false;
+    const previous = { ...item };
+    Library.change(item, { ...Title.rateSeasons(item, seasons, rating), want: false });
+    UI.render();
+    UndoManager.push(`${Title.seasonsLabel(seasons)}: ${mark}`, { type: 'edit', data: { id: item.id, previous } });
+    return true;
+  },
 
   delete(id) {
     const item = Library.get(id);

@@ -11,7 +11,7 @@
 const UI = {
   elements: {},
   views: {},
-  add: { mode: 'search', type: '', chosen: null, results: [], suggestions: [], state: '', searcher: null },
+  add: { mode: 'search', type: '', chosen: null, seasons: { count: 1, picked: new Set() }, results: [], suggestions: [], state: '', searcher: null },
   editing: null,
   // How far down the search rows go looking for pictures
   PICTURE_ROWS: 8,
@@ -20,9 +20,9 @@ const UI = {
     const ids = ['addButton', 'undoBar', 'undoMessage', 'undoButton',
       'platformOptions', 'addSheet', 'addModes', 'addSearch', 'addType', 'addResults', 'manualTitle',
       'manualType', 'manualGenre', 'youtubeUrl', 'youtubeTitle', 'addOptions', 'addChosen', 'addPriority', 'addTags',
-      'addPlatform', 'addSeenLove', 'addSeenUp', 'addSeenDown', 'addToList', 'titleSheet', 'titleName', 'titleDetails', 'titleThumbs',
+      'addPlatform', 'addSeasons', 'addSeenLove', 'addSeenUp', 'addSeenDown', 'addToList', 'titleSheet', 'titleName', 'titleDetails', 'titleThumbs',
       'titleWant', 'titleRewatch', 'titleStars', 'titleNotes', 'titlePriority', 'titleTags', 'titlePlatform',
-      'titleDelete', 'titleWeb', 'titleSave'];
+      'titleSeasons', 'titleSeasonsNote', 'titleSeasonRows', 'titleDelete', 'titleWeb', 'titleSave'];
     ids.forEach(id => { this.elements[id] = document.getElementById(id); });
     const els = this.elements;
     this.add.searcher = TitleSearch.searcher(found => this.showFound(found));
@@ -122,6 +122,18 @@ const UI = {
       const button = event.target.closest('[data-priority]');
       if (button) setChecked(els.addPriority, 'priority', button.dataset.priority);
     });
+    els.addSeasons.addEventListener('click', event => {
+      const { seasons } = this.add;
+      const chip = event.target.closest('[data-season]');
+      const n = chip ? Number(chip.dataset.season) : seasons.count + 1;
+      if (!chip && !event.target.closest('[data-more-seasons]')) return;
+      // One added by hand is one you want
+      if (!chip) seasons.count = n;
+      if (seasons.picked.has(n)) seasons.picked.delete(n);
+      else seasons.picked.add(n);
+      this.renderAddSeasons();
+      els.addSeasons.querySelector(`[data-season="${n}"]`).focus({ preventScroll: true });
+    });
     els.addToList.addEventListener('click', () => this.addChosen({}));
     els.addSeenLove.addEventListener('click', () => this.addChosen({ verdict: 'up', stars: Title.LOVED_STARS, want: false }));
     els.addSeenUp.addEventListener('click', () => this.addChosen({ verdict: 'up', want: false }));
@@ -148,6 +160,18 @@ const UI = {
     if (query) lists.then(() => { if (els.addSheet.open) this.searchSoon(0); });
   },
 
+  // Shows found by searching; one added by hand has them on its own sheet
+  renderAddSeasons() {
+    const { mode, chosen, seasons } = this.add;
+    const { addSeasons } = this.elements;
+    addSeasons.hidden = !(mode === 'search' && chosen && chosen.type === 'series');
+    if (addSeasons.hidden) return;
+    const row = addSeasons.querySelector('.chips');
+    const scrolled = row ? row.scrollLeft : 0;
+    addSeasons.innerHTML = Seasons.chipsHTML(seasons.count, seasons.picked);
+    addSeasons.querySelector('.chips').scrollLeft = scrolled;
+  },
+
   setAddMode(mode) {
     const els = this.elements;
     this.add.mode = mode;
@@ -156,6 +180,7 @@ const UI = {
     // Search shows the options once you've picked a result; the others need them at once
     els.addOptions.hidden = mode === 'search' && !this.add.chosen;
     els.addChosen.hidden = mode !== 'search';
+    this.renderAddSeasons();
     if (mode === 'search') this.renderResults();
   },
 
@@ -273,6 +298,8 @@ const UI = {
       const found = (await TitleSearch.details(result)) || result;
       const details = { ...found, poster: Posters.usable(found.poster, result.poster, Posters.picture(result)) };
       this.add.chosen = details;
+      this.add.seasons = { count: Seasons.count(details.seasons), picked: new Set() };
+      this.renderAddSeasons();
       // Each choice starts with its extra details closed
       els.addChosen.dataset.shown = '';
       this.showChosen(els.addChosen, details);
@@ -294,6 +321,8 @@ const UI = {
   openOwned(t) {
     this.elements.addSheet.close();
     this.openTitle(t);
+    // Looking up a show you've rated is most likely about a new season
+    if (t.type === 'series' && Title.isSeen(t)) this.elements.titleSeasons.open = true;
   },
 
   chosenHTML(t) {
@@ -402,8 +431,10 @@ const UI = {
     const els = this.elements;
     const fields = this.addFields();
     if (!fields) return;
+    const picked = !els.addSeasons.hidden && this.add.seasons.picked.size > 0;
     const added = ItemManager.add({
       ...fields,
+      ...(picked ? Seasons.fields(this.add.seasons.picked, verdict) : {}),
       priority: checked(els.addPriority, 'priority'),
       tags: this.tagFields.add.values(),
       platform: els.addPlatform.value.trim() || fields.platform || '',
@@ -441,11 +472,15 @@ const UI = {
         if (choice === 'love') draft.stars = Title.LOVED_STARS;
       }
       // A thumb means you've seen it; clearing it puts it back on the list
-      draft.want = draft.verdict ? false : true;
+      // (seasons still to watch keep it there)
+      draft.want = !draft.verdict || Title.seasonsToWatch(draft).length > 0;
       this.renderDraft();
     });
     els.titleWant.addEventListener('click', () => {
-      this.editing.draft.want = !this.editing.draft.want;
+      const { draft } = this.editing;
+      draft.want = !draft.want;
+      // Off the list, none of its seasons is on it either
+      if (!draft.want) draft.bySeason = Title.offList(draft.bySeason).filter(s => s.verdict);
       this.renderDraft();
     });
     els.titleRewatch.addEventListener('click', () => {
@@ -465,6 +500,21 @@ const UI = {
       this.editing.draft.priority = button.dataset.priority;
       this.renderDraft();
     });
+    // How many seasons there are is only looked up once they're opened
+    els.titleSeasons.addEventListener('toggle', () => { if (els.titleSeasons.open) this.countSeasons(); });
+    els.titleSeasonRows.addEventListener('click', event => {
+      const { editing } = this;
+      const button = event.target.closest('[data-act]');
+      if (button) {
+        const { season, act } = button.dataset;
+        Seasons.press(editing.draft, Number(season), act);
+        this.renderDraft();
+        els.titleSeasonRows.querySelector(`[data-season="${season}"][data-act="${act}"]`).focus({ preventScroll: true });
+      } else if (event.target.closest('[data-more-seasons]')) {
+        editing.seasons++;
+        this.renderSeasons();
+      }
+    });
     els.titleSave.addEventListener('click', () => this.saveTitle());
     els.titleDelete.addEventListener('click', () => {
       const { id } = this.editing;
@@ -478,8 +528,11 @@ const UI = {
     const els = this.elements;
     this.editing = {
       id: t.id,
-      draft: { verdict: Title.thumb(t), want: t.want, rewatch: t.rewatch, stars: t.stars, priority: Title.displayPriority(t) }
+      draft: { verdict: Title.thumb(t), want: t.want, rewatch: t.rewatch, stars: t.stars, priority: Title.displayPriority(t), bySeason: t.bySeason },
+      seasons: Seasons.count(null, t.bySeason)
     };
+    els.titleSeasons.hidden = t.type !== 'series';
+    els.titleSeasons.open = false;
     els.titleName.textContent = t.title;
     els.titleDetails.dataset.id = t.id;
     els.titleDetails.dataset.shown = '';
@@ -529,6 +582,27 @@ const UI = {
       button.setAttribute('aria-checked', String(value === draft.stars));
     });
     setChecked(els.titlePriority, 'priority', draft.priority);
+    this.renderSeasons();
+  },
+
+  renderSeasons() {
+    const els = this.elements;
+    const { draft, seasons } = this.editing;
+    els.titleSeasonsNote.textContent = Seasons.summary(draft.bySeason);
+    els.titleSeasonRows.innerHTML = Seasons.rowsHTML(seasons, draft.bySeason);
+  },
+
+  countSeasons() {
+    const { editing } = this;
+    const t = Library.get(editing.id);
+    if (!t || !t.imdbID) return;
+    MovieAPI.getDetails(t.imdbID).then(details => {
+      if (this.editing !== editing || !details || !MovieAPI.sameTitle(details, t)) return;
+      editing.seasons = Math.max(editing.seasons, Seasons.count(details.seasons));
+      this.renderSeasons();
+    }).catch(() => {
+      // Offline or out of quota: seasons can still be added one at a time
+    });
   },
 
   saveTitle() {
@@ -547,6 +621,7 @@ const UI = {
       want,
       rewatch: draft.rewatch,
       stars: draft.stars,
+      bySeason: draft.bySeason,
       review: els.titleNotes.value.trim(),
       priority: draft.priority,
       tags: this.tagFields.title.values(),

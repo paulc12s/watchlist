@@ -599,3 +599,62 @@ test('titles from the retired pages: read from their databases and merged in; a 
   assert.equal(await OldPages.count(), 1);
   assert.deepEqual(created, [], 'reading a database that was never made does not make it');
 });
+
+// ---- Seasons ------------------------------------------------------------------
+
+const show = (fields = {}) => ({ title: 'A show', type: 'series', imdbID: 'tt0000009', ...fields });
+const seasonsOf = t => plain(t.bySeason.map(s => [s.season, s.want, s.verdict, s.stars]));
+
+test('seasons: only a show has them, cleaned, each once and in order, and none on the list if the show is not', () => {
+  const { Title } = loadLists();
+  const raw = [{ season: 3, want: true }, { season: 1, stars: 2 }, { season: 2 }, { season: 0, want: true }, { season: '4', want: true }, null, 'x'];
+  assert.deepEqual(seasonsOf(Title.sanitize(show({ want: true, bySeason: raw }))), [[1, false, 'down', 2], [3, true, '', 0]]);
+  assert.deepEqual(seasonsOf(Title.sanitize(show({ want: false, bySeason: raw }))), [[1, false, 'down', 2]]);
+  assert.deepEqual(seasonsOf(Title.sanitize(show({ type: 'movie', want: true, bySeason: raw }))), []);
+  for (const odd of [undefined, 5, 'one', {}]) assert.deepEqual(seasonsOf(Title.sanitize(show({ bySeason: odd }))), []);
+  assert.equal(Title.seasonsLabel([3]), 'Season 3');
+  assert.equal(Title.seasonsLabel([3, 4]), 'Seasons 3, 4');
+});
+
+test('seasons: a thumb on a show waiting for one rates that season and keeps the show’s own rating', () => {
+  const { ItemManager, Library, UndoManager } = loadLists();
+  ItemManager.add(show({ verdict: 'up', stars: 5, want: true, bySeason: [{ season: 1, verdict: 'up' }, { season: 3, want: true }] }));
+  const t = Library.byImdb('tt0000009');
+  ItemManager.rate(t.id, 'down');
+  assert.deepEqual([t.want, t.verdict, t.stars], [false, 'up', 5]);
+  assert.deepEqual(seasonsOf(t), [[1, false, 'up', 0], [3, false, 'down', 0]]);
+  assert.ok(t.bySeason[1].date);
+  UndoManager.undo();
+  assert.equal(t.want, true);
+  assert.deepEqual(seasonsOf(t), [[1, false, 'up', 0], [3, true, '', 0]]);
+  ItemManager.love(t.id);
+  assert.deepEqual(seasonsOf(t)[1], [3, false, 'up', 5]);
+});
+
+test('seasons: rating the first one gives an unrated show the same rating; without any, a show rates as before', () => {
+  const { ItemManager, Library } = loadLists();
+  ItemManager.add(show({ bySeason: [{ season: 1, want: true }] }));
+  ItemManager.add(show({ imdbID: 'tt0000008' }));
+  const [plainShow, t] = [Library.byImdb('tt0000008'), Library.byImdb('tt0000009')];
+  ItemManager.rate(t.id, 'up');
+  assert.deepEqual([t.want, t.verdict, seasonsOf(t)], [false, 'up', [[1, false, 'up', 0]]]);
+  ItemManager.rate(plainShow.id, 'up');
+  assert.deepEqual([plainShow.want, plainShow.verdict, seasonsOf(plainShow)], [false, 'up', []]);
+});
+
+test('seasons merge one by one: the newer of each, and none lost to a copy without it', () => {
+  const { Library } = loadLists();
+  const at = day => `2026-11-${day}T00:00:00.000Z`;
+  const season = (n, verdict, day) => ({ season: n, want: false, verdict, stars: 0, date: at(day) });
+  Library.import({ app: 'watchlist', version: 3, titles: [show({ verdict: 'up', updatedDate: at('10'), bySeason: [season(1, 'up', '01'), season(2, 'up', '09')] })] });
+  Library.import({ app: 'watchlist', version: 3, titles: [show({ verdict: 'up', updatedDate: at('20'), bySeason: [season(1, 'down', '05'), season(2, 'down', '02'), season(4, 'up', '03')] })] });
+  const t = Library.byImdb('tt0000009');
+  assert.deepEqual(seasonsOf(t).map(([n, , verdict]) => [n, verdict]), [[1, 'down'], [2, 'up'], [4, 'up']]);
+  Library.import({ app: 'watchlist', version: 3, titles: [show({ verdict: 'up', updatedDate: at('25'), bySeason: [] })] });
+  Library.import({ app: 'watchlist', version: 3, titles: [show({ verdict: 'up', updatedDate: at('26') })] });
+  assert.equal(t.bySeason.length, 3);
+  // What it writes, it reads back the same
+  const copy = loadLists().Library;
+  copy.import(JSON.parse(Library.exportText('test')));
+  assert.deepEqual(plain(copy.byImdb('tt0000009').bySeason), plain(t.bySeason));
+});

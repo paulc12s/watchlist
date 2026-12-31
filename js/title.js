@@ -15,6 +15,9 @@
 //             offer again), 'pass' (not seen, and not interested) or '' (not
 //             seen). Seen and rated are the same thing
 //   stars, review, rewatch                           the rest of your review
+//   bySeason  a show's seasons you've picked out, if any: [{ season, want,
+//             verdict ('up' | 'down' | ''), stars, date (last changed) }].
+//             None is the usual case, and means the show as a whole
 //   reviewDate   when the review last changed ('' if unknown, e.g. a title
 //                marked watched in an old file: its 👍 counts all the same)
 //   updatedDate  when anything last changed ('' if never, e.g. an old file)
@@ -49,6 +52,49 @@ const Title = {
 
   isSeen(t) {
     return Boolean(this.thumb(t));
+  },
+
+  // ---- Seasons ----------------------------------------------------------------
+  // Optional, and always part of their show's one record. A season to watch
+  // puts the show on the list, and a season's rating gives an unrated show the
+  // same one; after that the show's own rating is yours to change.
+  MAX_SEASON: 100,
+
+  // The entries that say something, each season once, in order
+  cleanSeasons(list, date) {
+    const seasons = new Map();
+    for (const raw of Array.isArray(list) ? list : []) {
+      if (!raw || !Number.isInteger(raw.season) || raw.season < 1 || raw.season > this.MAX_SEASON) continue;
+      const stars = Number.isInteger(raw.stars) && raw.stars >= 1 && raw.stars <= 5 ? raw.stars : 0;
+      const verdict = this.thumb(raw) || (stars ? this.impliedThumb(stars) : '');
+      const want = raw.want === true;
+      if (want || verdict) seasons.set(raw.season, { season: raw.season, want, verdict, stars, date: date(raw.date) });
+    }
+    return [...seasons.values()].sort((a, b) => a.season - b.season);
+  },
+
+  // The numbers of the seasons still to watch
+  seasonsToWatch(t) {
+    return (t.bySeason || []).filter(s => s.want).map(s => s.season);
+  },
+
+  // "Season 3", "Seasons 3, 4"
+  seasonsLabel(numbers) {
+    return `Season${numbers.length === 1 ? '' : 's'} ${numbers.join(', ')}`;
+  },
+
+  // bySeason with changes made to one season
+  withSeason(bySeason, season, changes) {
+    const blank = { season, want: false, verdict: '', stars: 0, date: '' };
+    const now = { ...blank, ...bySeason.find(s => s.season === season), ...changes };
+    return [...bySeason.filter(s => s.season !== season), now].filter(s => s.want || s.verdict).sort((a, b) => a.season - b.season);
+  },
+
+  // The changes that rate seasons of a show: they're watched, so off the list,
+  // and the show takes the rating too if it has none
+  rateSeasons(t, seasons, { verdict, stars = 0 }) {
+    const bySeason = seasons.reduce((list, season) => this.withSeason(list, season, { verdict, stars, want: false }), t.bySeason || []);
+    return { bySeason, ...(this.isSeen(t) ? {} : { verdict, stars }) };
   },
 
   // Tags and platforms: no leading #, single spaces. Library.labelName then
@@ -160,6 +206,10 @@ const Title = {
     // has a thumb. Notes don't: they can be about a title still to watch
     if (!this.thumb({ verdict }) && (stars || rewatch || legacyWatched)) verdict = this.impliedThumb(stars);
 
+    // Off the list means no season is on it either
+    const bySeason = raw.type === 'series'
+      ? this.cleanSeasons(want ? raw.bySeason : this.offList(raw.bySeason), date) : [];
+
     return {
       id: text(raw.id, 60) || this.newId(),
       title,
@@ -188,10 +238,15 @@ const Title = {
       stars,
       review,
       rewatch,
+      bySeason,
       reviewDate: date(raw.reviewDate) || date(raw.ratedAt),
       updatedDate: date(raw.updatedDate) || date(raw.updatedAt),
       guessPct: typeof raw.guessPct === 'number' && raw.guessPct >= 0 && raw.guessPct <= 1 ? raw.guessPct : null
     };
+  },
+
+  offList(bySeason) {
+    return Array.isArray(bySeason) ? bySeason.map(s => (s && s.want ? { ...s, want: false } : s)) : [];
   },
 
   // Whether your review (thumb, stars, notes, rewatch) differs between two
@@ -207,6 +262,10 @@ const Title = {
     const next = this.sanitize({ ...t, ...changes, id: t.id });
     if (!next) return null;
     next.updatedDate = now;
+    const said = s => (s ? [s.want, s.verdict, s.stars].join() : '');
+    for (const entry of next.bySeason) {
+      if (said(entry) !== said((t.bySeason || []).find(s => s.season === entry.season))) entry.date = now;
+    }
     if (this.reviewChanged(t, next)) next.reviewDate = now;
     return next;
   },
@@ -240,7 +299,7 @@ const Title = {
     // A skip or pass isn't a review of something seen, so it goes by when the title last changed
     const verdictIsReview = this.isSeen(local) || this.isSeen(incoming);
     for (const field of Object.keys(incoming)) {
-      if (field === 'id' || field === 'reviewDate' || field === 'updatedDate' || !supplied.has(field)) continue;
+      if (['id', 'reviewDate', 'updatedDate', 'bySeason'].includes(field) || !supplied.has(field)) continue;
       const isReview = this.REVIEW_FIELDS.includes(field) && (field !== 'verdict' || verdictIsReview);
       if (isReview ? reviewWins : restWins) {
         // An undated copy here loses, but still fills the winner's blanks
@@ -259,6 +318,9 @@ const Title = {
     // Filling in "want to watch" only applies to titles you haven't seen
     if (!restWins && !local.want && this.isSeen(local)) result.want = false;
 
+    if (supplied.has('bySeason')) result.bySeason = this.mergeSeasons(local, incoming);
+    if (!result.want) result.bySeason = this.offList(result.bySeason).filter(s => s.verdict);
+
     // A review date comes with the review it belongs to, or fills a blank
     if (reviewWins || (incoming.reviewDate && (!local.reviewDate || this.reviewChanged(local, result)))) {
       result.reviewDate = incoming.reviewDate || local.reviewDate;
@@ -266,6 +328,17 @@ const Title = {
     result.updatedDate = [local.updatedDate, incoming.updatedDate].sort().pop() || '';
 
     return JSON.stringify(result) === JSON.stringify(local) ? null : result;
+  },
+
+  // Season by season, the one changed more recently. One that only one copy
+  // has stays: a file never removes anything
+  mergeSeasons(local, incoming) {
+    const kept = (mine, theirs) => mine.bySeason.filter(entry => {
+      const other = theirs.bySeason.find(s => s.season === entry.season);
+      if (!other) return true;
+      return mine === local ? entry.date >= other.date : entry.date > other.date;
+    });
+    return [...kept(local, incoming), ...kept(incoming, local)].sort((a, b) => a.season - b.season);
   },
 
   // Whether a winning copy says nothing about a field, so an undated copy's
