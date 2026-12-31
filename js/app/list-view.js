@@ -291,6 +291,7 @@ const ListView = {
           <span class="row-title">${t.title}</span>
           <span class="row-meta">${icon(typeIcon, 'tiny')}${meta.join(' · ')}</span>
           <span class="row-tags">
+            ${t.want && Title.seasonsToWatch(t).length > 0 && html`<span class="tag tag-season">${Title.seasonsLabel(Title.seasonsToWatch(t))}</span>`}
             ${t.platform && t.type !== 'youtube' && html`<span class="tag">${name('platform', t.platform)}</span>`}
             ${t.tags.map(tag => html`<span class="tag">${name('tag', tag)}</span>`)}
             ${t.stars > 0 && !Title.isLoved(t) && html`<span class="tag tag-stars" aria-label="${t.stars} stars">${'★'.repeat(t.stars)}</span>`}
@@ -317,6 +318,8 @@ const ListView = {
     const typeIcon = Title.TYPE_ICONS[t.type];
     const meta = [t.year, t.genres[0], t.imdbRating && `IMDb ${Title.formatRating(t.imdbRating)}`].filter(Boolean);
     const verdict = Title.statusLabel(t);
+    const seasons = t.bySeason.filter(s => s.verdict).length;
+    if (seasons) meta.push(`${seasons} season${seasons === 1 ? '' : 's'} rated`);
     return html`
       <article class="title-row rated-row" data-id="${t.id}">
         <button type="button" class="row-poster" data-action="web" aria-label="${t.type === 'youtube' ? 'Watch' : 'Search the web for'} ${t.title}">

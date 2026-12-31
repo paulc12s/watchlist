@@ -3,7 +3,7 @@
 // what stands in for the outside services.
 'use strict';
 
-const { test, expect, FILM, SHORT_PLOT, FULL_PLOT, addByHand, row } = require('./fixtures');
+const { test, expect, FILM, SHOW, SHORT_PLOT, FULL_PLOT, addByHand, row } = require('./fixtures');
 
 test('switches between the three modes', async ({ app: page }) => {
   for (const [mode, panel] of [['rated', '#ratedPanel'], ['review', '#reviewPanel'], ['watchlist', '#watchlistPanel']]) {
@@ -279,10 +279,11 @@ test('the magnifier shows and hides each list’s search, clearing it', async ({
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
   await mode('review');
   await expect(toggle).toBeHidden();
+  await expect(page.locator('#dataButton')).toBeHidden();
 });
 
 test('the top bar fits a small phone, with no mode name cut off', async ({ app: page }) => {
-  for (const width of [320, 375]) {
+  for (const width of [320, 360, 375, 390, 402, 440]) {
     await page.setViewportSize({ width, height: 700 });
     await page.screenshot({ path: test.info().outputPath(`bar-${width}.png`) });
     const spill = await page.evaluate(() => ({
@@ -332,4 +333,164 @@ test('a streaming service whose logo won’t load is just its name', async ({ ap
   await expect(netflix).toBeVisible();
   await expect(netflix.locator('*')).toHaveCount(0);
   await expect(netflix).toHaveText('Netflix');
+});
+
+// Titles straight into the page's Library: [{ title, ... }]
+const fill = (page, titles) => page.evaluate(list => {
+  list.forEach(fields => Library.add(fields));
+  UI.render();
+}, titles);
+
+test('Data: counts for the list on screen, and a row opens its titles', async ({ app: page }) => {
+  await page.locator('#dataButton').click();
+  const sheet = page.locator('#dataSheet');
+  const body = page.locator('#dataBody');
+  await expect(body).toContainText('Nothing on your watchlist yet');
+  await sheet.locator('[data-close]').click();
+
+  await fill(page, [
+    { title: 'The Godfather', year: 1972, genres: ['Crime', 'Drama'], imdbID: 'tt0068646', imdbRating: 9.2, want: true },
+    { title: 'Heat', year: 1995, genres: ['Crime'], imdbID: 'tt0113277', imdbRating: 8.3, want: true },
+    { title: 'Liked it', year: 2003, genres: ['Drama'], verdict: 'up', want: false },
+    { title: 'Did not', year: 2004, genres: ['Drama'], verdict: 'down', want: false }
+  ]);
+  await page.locator('#dataButton').click();
+  const item = name => body.locator(`[data-row="${name}"]`);
+  await expect(item('Genres:Crime').locator('.data-count')).toHaveText('2');
+  await expect(item('Eras:1970s')).toBeVisible();
+  await expect(item('Award winners:Best Picture Oscar').locator('.data-count')).toHaveText('1');
+  await page.screenshot({ path: test.info().outputPath('data.png') });
+
+  await item('Genres:Crime').click();
+  await expect(item('Genres:Crime')).toHaveAttribute('aria-expanded', 'true');
+  await expect(item('Genres:Crime')).toBeFocused();
+  await body.locator('[data-title]', { hasText: 'Heat' }).click();
+  await expect(page.locator('#titleSheet')).toBeVisible();
+  await page.locator('#titleSheet [data-close]').click();
+  await expect(sheet).toBeVisible();
+
+  await page.locator('#dataTabs [data-list="rated"]').click();
+  await expect(item('Genres:Drama').locator('.data-count')).toHaveText('1/2');
+  await expect(body).toContainText('50%');
+  await sheet.locator('[data-close]').click();
+
+  // From Rated it opens on Rated
+  await page.locator('.mode-switch [data-mode="rated"]').click();
+  await page.locator('#dataButton').click();
+  await expect(page.locator('#dataTabs [data-list="rated"]')).toHaveAttribute('aria-selected', 'true');
+});
+
+// iOS scrolls the page to 0 when the clock is tapped, and says nothing else;
+// scrollTo stands in for it. The tap itself only happens on a real iPhone
+test('from an iPhone home screen, the clock scrolls the list on screen to its top', async ({ app: page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+  await page.reload();
+  await expect(page.locator('#titleList')).toContainText('Nothing to watch yet');
+  await fill(page, Array.from({ length: 60 }, (_, n) => ({ title: `Film ${n}`, genres: [`Genre ${n}`], year: 1900 + n, want: true })));
+  const top = selector => page.locator(selector).evaluate(el => el.scrollTop);
+  const down = selector => page.locator(selector).evaluate(el => { el.scrollTop = 900; });
+  const pageAt = () => page.evaluate(() => [scrollY, document.documentElement.scrollHeight - innerHeight]);
+  const clock = () => page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(pageAt).toEqual([1, 1]);
+  await page.waitForTimeout(400);
+
+  for (let again = 0; again < 2; again++) {
+    await down('#titleList');
+    await clock();
+    await expect.poll(() => top('#titleList')).toBe(0);
+    await expect.poll(pageAt).toEqual([1, 1]);
+  }
+
+  // A finger that moved the page isn't the clock
+  await down('#titleList');
+  await page.evaluate(() => { StatusBarTap.fingers = 1; scrollTo(0, 0); });
+  await page.waitForTimeout(400);
+  expect(await top('#titleList')).toBe(900);
+  await page.evaluate(() => { StatusBarTap.fingers = 0; StatusBarTap.settle(); });
+
+  // A sheet's own list, not the one behind it
+  await page.locator('#dataButton').click();
+  await down('#dataBody');
+  expect(await top('#dataBody')).toBeGreaterThan(0);
+  await page.waitForTimeout(400);
+  await clock();
+  await expect.poll(() => top('#dataBody')).toBe(0);
+  expect(await top('#titleList')).toBe(900);
+});
+
+test('in a browser tab the page itself never scrolls', async ({ app: page }) => {
+  expect(await page.evaluate(() => { scrollTo(0, 50); return scrollY; })).toBe(0);
+});
+
+async function findShow(page) {
+  await page.locator('#addButton').click();
+  await page.locator('#addSearch').fill(SHOW.Title);
+  await page.locator('#addResults .result', { hasText: SHOW.Title }).first().click();
+}
+
+test('seasons are optional: a show adds as a whole, or for the ones picked, and a thumb rates those', async ({ app: page }) => {
+  // A film has none
+  await chooseTestfilm(page);
+  await expect(page.locator('#addSeasons')).toBeHidden();
+  await page.locator('#addSheet [data-close]').click();
+
+  await findShow(page);
+  const chips = page.locator('#addSeasons [data-season]');
+  await expect(chips).toHaveText(['Season 3', 'Season 2', 'Season 1']);
+  // OMDb can be behind: one more, picked as it's added
+  await page.locator('#addSeasons [data-more-seasons]').click();
+  await expect(chips.first()).toHaveText('Season 4');
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+  await page.screenshot({ path: test.info().outputPath('add-seasons.png') });
+  await page.locator('#addToList').click();
+  const listed = row(page, 'titleList', SHOW.Title);
+  await expect(listed.locator('.tag-season')).toHaveText('Season 4');
+
+  await listed.locator('[data-thumb="up"]').click();
+  await expect(listed).toHaveCount(0);
+  await expect(page.locator('#undoMessage')).toHaveText('Season 4: 👍');
+  await page.locator('.mode-switch [data-mode="rated"]').click();
+  await expect(row(page, 'ratedList', SHOW.Title)).toContainText('1 season rated');
+});
+
+test('seasons on a title’s sheet: closed until wanted, rated one by one, and a new one goes on the list', async ({ app: page }) => {
+  await findShow(page);
+  await page.locator('#addSeenUp').click();
+  await page.locator('.mode-switch [data-mode="rated"]').click();
+  await row(page, 'ratedList', SHOW.Title).locator('.row-main').click();
+  const panel = page.locator('#titleSeasons');
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toHaveAttribute('open', '');
+  await page.locator('#titleSheet [data-close]').click();
+
+  // Found again with +, its seasons are open
+  await findShow(page);
+  await expect(panel).toHaveAttribute('open', '');
+  const press = (season, act) => page.locator(`#titleSeasonRows [data-season="${season}"][data-act="${act}"]`).click();
+  await expect(page.locator('.season-row')).toHaveCount(3);
+  await press(1, 'love');
+  await press(2, 'down');
+  await press(3, 'want');
+  await expect(page.locator('#titleSeasonsNote')).toHaveText('Season 3 to watch · 2 rated');
+  await expect(page.locator('#titleWant')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#titleThumbs [data-thumb="up"]')).toHaveAttribute('aria-checked', 'true');
+  await panel.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: test.info().outputPath('title-seasons.png') });
+  await page.locator('#titleSave').click();
+
+  await page.locator('.mode-switch [data-mode="watchlist"]').click();
+  await expect(row(page, 'titleList', SHOW.Title).locator('.tag-season')).toHaveText('Season 3');
+  // Taking the season off takes the rated show off with it
+  await row(page, 'titleList', SHOW.Title).locator('.row-main').click();
+  await panel.locator('summary').click();
+  await press(3, 'want');
+  await expect(page.locator('#titleWant')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#titleSave').click();
+  await expect(row(page, 'titleList', SHOW.Title)).toHaveCount(0);
+
+  // A film's sheet has no seasons
+  await chooseTestfilm(page);
+  await page.locator('#addToList').click();
+  await row(page, 'titleList', FILM.Title).locator('.row-main').click();
+  await expect(panel).toBeHidden();
 });

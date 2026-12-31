@@ -31,6 +31,8 @@ const Main = {
     ReviewUI.init();
     UI.init();
     SettingsUI.init();
+    DataSheet.init();
+    StatusBarTap.init();
 
     document.querySelectorAll('.mode-switch [data-mode]').forEach(tab => {
       tab.addEventListener('click', () => this.setMode(tab.dataset.mode));
@@ -47,6 +49,7 @@ const Main = {
         pending = false;
         if (UI.renderedRevision !== Library.revision) UI.render();
         ReviewUI.updateHeader();
+        DataSheet.refresh();
         Backup.noteCount(Library.all().length);
         // Titles are back (an import): the notice that they'd gone has done its job
         if (Library.all().length) SaveBanner.release();

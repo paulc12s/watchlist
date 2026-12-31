@@ -96,6 +96,15 @@
   display: none !important;
 }
 
+/* Opened from an iPhone or iPad home screen: the page is a pixel taller than the screen, for the tap on
+   the clock (js/ui/status-bar-tap.js). Setting overflow here keeps the body's
+   own overflow: hidden to the body, so the page can scroll that pixel */
+.status-bar-tap {
+  height: calc(100lvh + 1px);
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
 /* ---- Shell: the mode switch above whichever mode is showing ---- */
 
 .shell {
@@ -154,8 +163,10 @@
 /* ---- Watchlist mode ---- */
 
 /* Its search, and Rated's, is behind a button in the mode bar; review mode
-   has no list to search */
-body[data-mode="review"] #searchToggle {
+   has no list to search. Data is about those two lists, and review mode has
+   My taste in the same place */
+body[data-mode="review"] #searchToggle,
+body[data-mode="review"] #dataButton {
   display: none;
 }
 
@@ -1506,8 +1517,8 @@ body[data-mode="review"] #searchToggle {
   }
 }
 
-/* Three buttons beside them on a small phone: everything a little closer */
-@media (max-width: 400px) {
+/* Four buttons beside them on a phone: everything a little closer */
+@media (max-width: 440px) {
   .modebar {
     gap: 6px;
   }
@@ -1523,14 +1534,25 @@ body[data-mode="review"] #searchToggle {
   }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 385px) {
   .modebar {
-    gap: 4px;
+    gap: 3px;
     padding-inline: 10px;
+  }
+
+  .modebar .icon-button {
+    width: 34px;
+    height: 34px;
   }
 
   .mode-switch button {
     padding-inline: 3px;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 350px) {
+  .mode-switch button {
     font-size: 0.75rem;
   }
 }
@@ -1813,4 +1835,179 @@ body[data-mode="review"] #searchToggle {
 .list-row-item {
   content-visibility: auto;
   contain-intrinsic-size: auto 64px;
+}
+
+/* ---- Data (js/app/data-sheet.js) ---- */
+
+.data-tabs {
+  flex: none;
+  padding: 0 18px 8px;
+}
+
+.data-tiles,
+.data-section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.data-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.data-tiles li {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  background: var(--glass);
+}
+
+.data-tiles strong {
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.data-tiles span {
+  font-size: 0.74rem;
+  color: var(--ink-2);
+}
+
+.data-key,
+.key-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.key-item {
+  gap: 6px;
+}
+
+.data-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ink-3);
+}
+
+.data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 8.5rem) 1fr 3.2rem;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.data-row[aria-expanded="true"] .data-name {
+  font-weight: 650;
+}
+
+.data-bar {
+  display: flex;
+  gap: 2px;
+}
+
+.data-fill {
+  min-width: 2px;
+  height: 8px;
+  background: var(--ink-3);
+}
+
+.data-fill:last-child {
+  border-radius: 0 4px 4px 0;
+}
+
+.data-fill.liked,
+.data-swatch.liked {
+  background: var(--accent);
+}
+
+.data-count {
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.data-section .film-list {
+  margin: 2px 0 10px;
+}
+
+/* ---- Seasons (js/app/seasons.js) ---- */
+
+.optional {
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.add-seasons .chips {
+  margin: 0 -18px;
+  padding: 0 18px;
+}
+
+.chip .icon.tiny {
+  margin-right: 3px;
+  vertical-align: -2px;
+}
+
+.seasons {
+  margin: 0 0 12px;
+}
+
+.seasons-note {
+  margin-left: 4px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+
+#titleSeasonRows {
+  padding: 6px 0 4px;
+}
+
+#titleSeasonRows ul {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.season-row {
+  display: grid;
+  grid-template-columns: 1fr repeat(4, auto);
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 0.88rem;
+}
+
+.season-row .thumb {
+  grid-row: auto;
+}
+
+.thumb.want[aria-pressed="true"] {
+  border-color: var(--accent-edge);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.thumb.want[aria-pressed="true"] .icon {
+  fill: currentColor;
+}
+
+.tag-season {
+  background: var(--accent-soft);
+  color: var(--ink);
 }
