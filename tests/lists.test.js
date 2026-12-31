@@ -755,6 +755,7 @@ test('search by person: after the titles, this list first, on whole words or the
   // "Lee" is also inside "Sleepy", which was skipped, so it stays out
   assert.deepEqual(plain(search('lee')), [['Lee'], [['Jackie', 'Kathleen Leeds', true], ['Brokeback Mountain', 'Ang Lee', true], ['Malcolm X', 'Spike Lee', false]]]);
   assert.deepEqual(plain(search('ang lee')[1]), [['Brokeback Mountain', 'Ang Lee', true]]);
+  assert.deepEqual(plain(search('anglee')[1]), [['Brokeback Mountain', 'Ang Lee', true]], 'spaces don’t matter');
   assert.deepEqual(plain(search('larrain')), [[], [['Jackie', 'Pablo Larraín', true]]], 'accents don’t matter');
   assert.deepEqual(plain(search('lee 1992')[1]), [['Malcolm X', 'Spike Lee', false]], 'a year narrows it');
   assert.deepEqual(plain([search('le')[1], search('edger')[1], search('lee ang')[1], search('tt0000001')[1]]), [[], [], [], []]);

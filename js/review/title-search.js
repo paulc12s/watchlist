@@ -207,7 +207,8 @@ const TitleSearch = {
   // suggested. update({ query, suggestions, results, people, state, tooMany }) is
   // called whenever there's more to show; state is '' (nothing typed),
   // 'short' (keep typing), 'searching', 'done', or an error message. A newer
-  // search, or cancel(), drops what an older one would have shown.
+  // search, or cancel(), drops what an older one would have shown. The type
+  // 'person' looks for people and nothing else.
   searcher(update) {
     let seq = 0;
     let timer = null;
@@ -220,13 +221,20 @@ const TitleSearch = {
         const query = raw.trim();
         const mine = ++seq;
         clearTimeout(timer);
+        const forPeople = type === 'person';
+        if (forPeople && !TMDB.hasKey()) return update({ query, suggestions: [], results: [], state: 'Finding people needs a free TMDB key, added in Settings.' });
         if (!query) return update({ query, suggestions: [], results: [], state: '' });
-        const suggestions = this.suggest(query, { type });
+        const suggestions = forPeople ? [] : this.suggest(query, { type });
         const enough = MovieAPI.parseQuery(query).imdbID || query.replace(/\s/g, '').length >= CONFIG.SEARCH.WILDCARD_MIN;
         update({ query, suggestions, results: [], state: enough ? 'searching' : 'short' });
         if (!enough) return;
         timer = setTimeout(async () => {
           try {
+            if (forPeople) {
+              const people = await this.searchPeople(query);
+              if (mine === seq) update({ query, suggestions, results: [], people, state: 'done' });
+              return;
+            }
             const { results, tooMany } = await MovieAPI.search(query, type);
             if (mine !== seq) return;
             const shown = new Set(suggestions.flatMap(r => [r.imdbID, r.tmdb]).filter(Boolean));
@@ -245,11 +253,56 @@ const TitleSearch = {
     };
   },
 
+  // TMDB takes a name's spacing literally: "deniro" finds people called Deniro
+  // and not Robert De Niro. So a name typed with other spacing than one in your
+  // titles, or in the bundled lists' tags (which name well-known people), is
+  // looked up as it's spelled there. '' when there's nothing to correct
+  usualSpelling(typed) {
+    const joined = typed.replace(/ /g, '');
+    if (joined.length < MovieAPI.NAME_MIN) return '';
+    const lists = this.lists;
+    if (this.tagNames.lists !== lists) {
+      const tags = new Set(Object.values(lists).flatMap(film => String(film[3] || '').split('|')));
+      this.tagNames = { lists, names: [...tags].map(tag => this.normalize(tag)) };
+    }
+    const yours = Library.all().flatMap(t => [...Title.names(t.director), ...Title.names(t.actors)]);
+    let found = '';
+    for (const name of [...yours.map(person => this.normalize(person)), ...this.tagNames.names]) {
+      if (!name.replace(/ /g, '').endsWith(joined)) continue;
+      // The end of the name that is what was typed, from the start of a word
+      const words = name.split(' ');
+      const from = words.findIndex((word, at) => words.slice(at).join('') === joined);
+      if (from < 0) continue;
+      const spelled = words.slice(from).join(' ');
+      if (spelled === typed) return '';
+      found = found || spelled;
+    }
+    return found;
+  },
+  tagNames: { lists: null, names: [] },
+
+  // People and nothing else, by the usual spelling if there's one: one request,
+  // in TMDB's order. Unlike those found beside titles, near misses are kept
+  PEOPLE_RESULTS: 10,
+  async searchPeople(query) {
+    const { title } = MovieAPI.parseQuery(query);
+    const typed = this.normalize(title || '');
+    if (!typed) return [];
+    const data = await TMDB.request('/search/person', { query: this.usualSpelling(typed) || title });
+    return this.peopleIn(data).map(item => TMDB.parsePerson(item)).filter(Boolean).slice(0, this.PEOPLE_RESULTS);
+  },
+
+  // A search for people alone doesn't say that's what they are
+  peopleIn(data) {
+    return (data && Array.isArray(data.results) ? data.results : []).map(item => ({ ...item, media_type: 'person' }));
+  },
+
   // OMDb's results plus what Wikipedia, and TMDB with a key, add. OMDb is
   // missing many titles, and can hold an out-of-date record for an IMDb ID (a
   // film of another name), so for an IMDb link an answer that disagrees
   // replaces it. A problem with either just leaves what the others found.
-  // TMDB's answer has people in it too: any with the name typed go to onPeople
+  // TMDB's answer has people in it too: any with the name typed go to onPeople,
+  // after any found by its usual spelling (one more request, only then)
   MAX_PEOPLE: 2,
   async withMore(query, type, results, onPeople = () => {}) {
     const { imdbID, title, year } = MovieAPI.parseQuery(query);
@@ -266,14 +319,19 @@ const TitleSearch = {
       const found = await attempt(() => Wikipedia.byImdb(imdbID)) || (hasTmdb ? await attempt(() => TMDB.find(imdbID)) : null);
       return found && !(results[0] && MovieAPI.sameTitle(results[0], found)) ? [found] : results;
     }
-    const [wiki, tmdb] = await Promise.all([
+    const typed = this.normalize(title);
+    const spelled = hasTmdb ? this.usualSpelling(typed) : '';
+    const [wiki, tmdb, named] = await Promise.all([
       attempt(() => Wikipedia.search(title)),
-      hasTmdb ? attempt(() => TMDB.request('/search/multi', { query: title })) : null
+      hasTmdb ? attempt(() => TMDB.request('/search/multi', { query: title })) : null,
+      spelled ? attempt(() => TMDB.request('/search/person', { query: spelled })) : null
     ]);
     const listed = tmdb && Array.isArray(tmdb.results) ? tmdb.results : [];
-    const typed = this.normalize(title);
-    onPeople(listed.map(item => TMDB.parsePerson(item))
-      .filter(found => found && MovieAPI.nameMatches(this.normalize(found.name), typed)).slice(0, this.MAX_PEOPLE));
+    const people = new Map();
+    for (const found of [...this.peopleIn(named), ...listed].map(item => TMDB.parsePerson(item))) {
+      if (found && !people.has(found.person) && MovieAPI.nameMatches(this.normalize(found.name), typed)) people.set(found.person, found);
+    }
+    onPeople([...people.values()].slice(0, this.MAX_PEOPLE));
     const fromTmdb = listed.map(item => TMDB.parseEntry(item, item && item.media_type)).filter(Boolean);
     const same = r => `${this.normalize(r.title)}|${parseInt(r.year, 10) || ''}`;
     const known = new Map();
