@@ -86,6 +86,11 @@ async function serve(context) {
       return route.fulfill({ json: { results: [{ media_type: 'person', id: 9, name: 'Dee Rector', known_for_department: 'Directing', profile_path: '/dee.jpg',
         known_for: [{ media_type: 'movie', id: 42, title: FILM.Title, release_date: '2001-06-01' }] }] } });
     }
+    // TMDB only finds De Niro with the space
+    if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/search/person' && url.searchParams.get('query') === 'de niro') {
+      return route.fulfill({ json: { results: [{ id: 380, name: 'Robert De Niro', known_for_department: 'Acting', profile_path: null,
+        known_for: [{ media_type: 'movie', id: 949, title: 'Heat', release_date: '1995-12-15' }] }] } });
+    }
     if (url.hostname === 'api.themoviedb.org' && url.pathname === '/3/person/9/combined_credits') {
       return route.fulfill({ json: { crew: [{ media_type: 'movie', id: 42, title: FILM.Title, release_date: '2001-06-01', job: 'Director', vote_count: 900, poster_path: '/t.jpg' },
         { media_type: 'movie', id: 43, title: 'Early Work', release_date: '1995-01-01', job: 'Director', vote_count: 10 }], cast: [] } });

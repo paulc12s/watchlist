@@ -234,12 +234,14 @@
       <div class="search-bar">
         <label class="search-field">
           <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
-          <input type="search" id="addSearch" placeholder="Film or show, a year, or an IMDb link" autocomplete="off" enterkeyhint="search" aria-label="Search OMDb">
+          <input type="search" id="addSearch" placeholder="Film or show, a year, or an IMDb link" autocomplete="off" enterkeyhint="search" aria-label="Search for a title or person">
+          <button type="button" class="search-clear" id="addSearchClear" title="Clear search" aria-label="Clear search"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
         </label>
         <div class="segmented compact" id="addType" role="radiogroup" aria-label="Type">
           <button type="button" role="radio" data-type="" aria-checked="true">All</button>
           <button type="button" role="radio" data-type="movie" aria-checked="false">Films</button>
           <button type="button" role="radio" data-type="series" aria-checked="false">TV</button>
+          <button type="button" role="radio" data-type="person" aria-checked="false">People</button>
         </div>
       </div>
       <div class="search-results" id="addResults"></div>

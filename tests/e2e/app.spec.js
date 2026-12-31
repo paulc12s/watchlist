@@ -572,3 +572,48 @@ test('people: the add search opens someone’s films, and a list’s search find
   await person.click();
   await expect(results.locator('.result', { hasText: FILM.Title }).locator('.tag')).toHaveText('On your list');
 });
+
+test('people: “deniro” finds Robert De Niro, by the spelling in the bundled lists', async ({ app: page }) => {
+  await page.locator('#settingsButton').click();
+  await page.locator('#tmdbKey').fill('abc123');
+  await page.locator('#tmdbSave').click();
+  await page.locator('#addButton').click();
+  await page.waitForFunction(() => Object.keys(TitleSearch.lists).length > 0);
+  await page.locator('#addSearch').fill('deniro');
+  const person = page.locator('#addResults [data-person]');
+  await expect(person).toContainText('Robert De Niro');
+
+  // The × empties the search, ready to type again
+  const clear = page.locator('#addSearchClear');
+  await clear.click();
+  await expect(page.locator('#addSearch')).toHaveValue('');
+  await expect(page.locator('#addSearch')).toBeFocused();
+  await expect(page.locator('#addResults')).toBeEmpty();
+  await expect(clear).toBeHidden();
+
+  // People alone: no titles, and Enter opens the first
+  await page.locator('#addType [data-type="person"]').click();
+  await expect(page.locator('#addSearch')).toHaveAttribute('placeholder', 'Actor or director');
+  await page.locator('#addSearch').fill('deniro');
+  await expect(person).toHaveCount(1);
+  await expect(page.locator('#addResults [data-result]')).toHaveCount(0);
+  await page.setViewportSize({ width: 320, height: 640 });
+  const fits = await page.locator('#addType').evaluate(el => el.getBoundingClientRect().right <= innerWidth && el.scrollWidth <= el.clientWidth + 1);
+  expect(fits).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('people.png') });
+  await page.locator('#addSearch').press('Enter');
+  await expect(page.locator('#addResults')).toContainText('With or by Robert De Niro');
+
+  // Opened again, it's back to titles
+  await page.locator('#addSheet [data-close]').click();
+  await page.locator('#addButton').click();
+  await expect(page.locator('#addType [data-type=""]')).toHaveAttribute('aria-checked', 'true');
+});
+
+test('people: without a TMDB key, choosing People says one is needed', async ({ app: page }) => {
+  await page.locator('#addButton').click();
+  await page.locator('#addType [data-type="person"]').click();
+  await expect(page.locator('#addResults')).toContainText('needs a free TMDB key');
+  await page.locator('#addType [data-type="movie"]').click();
+  await expect(page.locator('#addResults')).not.toContainText('needs a free TMDB key');
+});

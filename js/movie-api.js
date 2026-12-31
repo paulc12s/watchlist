@@ -155,11 +155,20 @@ const MovieAPI = {
   },
 
   // Whether a person's name is one typed: its words in order, the last perhaps
-  // unfinished ("gerwig", "de nir"). Whole words only and no typos forgiven, as
-  // people come second to titles. Both are normalized (normalizeTitle)
+  // unfinished ("gerwig", "de nir"), or whole words spaced another way
+  // ("deniro", "di caprio"). No typos are forgiven, as people come second to
+  // titles. Both are normalized (normalizeTitle)
   NAME_MIN: 3,
   nameMatches(name, typed) {
-    return typed.length >= this.NAME_MIN && ` ${name}`.includes(` ${typed}`);
+    if (typed.length < this.NAME_MIN) return false;
+    if (` ${name}`.includes(` ${typed}`)) return true;
+    const joined = typed.replace(/ /g, '');
+    if (!name.replace(/ /g, '').includes(joined)) return false;
+    const words = name.split(' ');
+    return words.some((word, from) => {
+      let run = '';
+      return words.slice(from).some(next => (run += next) === joined);
+    });
   },
 
   // Details with the whole plot (OMDb.fullDetails), kept like getDetails'

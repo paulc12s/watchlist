@@ -64,3 +64,62 @@ test('someone’s work is one request, kept for the visit, and asked again after
   assert.equal(TitleSearch.owned(mine), title);
   assert.equal(TitleSearch.owned(remake), undefined, 'the same name from another year isn’t yours');
 });
+
+test('a name matches however it’s spaced, on whole words', () => {
+  const { MovieAPI } = loadReview();
+  const matches = (name, typed) => MovieAPI.nameMatches(MovieAPI.normalizeTitle(name), MovieAPI.normalizeTitle(typed));
+  for (const [name, typed] of [['Robert De Niro', 'deniro'], ['Robert De Niro', 'robert deniro'], ['Leonardo DiCaprio', 'di caprio'],
+    ['Peter O’Toole', 'otoole'], ['Daniel Day-Lewis', 'daylewis'], ['Robert De Niro', 'de nir']]) assert.ok(matches(name, typed), `${typed} is ${name}`);
+  for (const [name, typed] of [['Robert Olsen', 'roberto'], ['Robert De Niro', 'tdeniro'], ['Robert De Niro', 'eniro'], ['Al De', 'de']]) assert.ok(!matches(name, typed), `${typed} isn’t ${name}`);
+});
+
+test('a name TMDB would take literally is looked up as it’s usually spelled, and only then', async () => {
+  const { TitleSearch, TMDB, Wikipedia, Library } = loadReview();
+  TMDB.key = 'k';
+  Wikipedia.search = async () => [];
+  TitleSearch.lists = { tt1: ['Heat', 1995, 'Crime', 'robert de niro|heist', 1, 1], tt2: ['Titanic', 1997, 'Drama', 'leonardo dicaprio', 1, 1] };
+  let asked = [];
+  TMDB.request = async (path, { query }) => {
+    asked.push([path, query]);
+    if (path === '/search/multi') return { results: [someone(8, 'Al Deniro'), someone(380, 'Robert De Niro')] };
+    const { media_type: left, ...robert } = someone(380, 'Robert De Niro');
+    return { results: [robert, someone(9, 'Someone Else')] };
+  };
+  const search = async query => {
+    asked = [];
+    let people;
+    await TitleSearch.withMore(query, '', [], found => { people = found; });
+    return people.map(p => p.name);
+  };
+  assert.deepEqual(plain(await search('deniro')), ['Robert De Niro', 'Al Deniro'], 'once each, the usual spelling first');
+  assert.deepEqual(asked, [['/search/multi', 'deniro'], ['/search/person', 'de niro']]);
+  for (const query of ['de niro', 'robert de niro', 'heat', 'gerwig']) {
+    await search(query);
+    assert.equal(asked.length, 1, `${query}: nothing to correct, no more requests`);
+  }
+  await search('di caprio');
+  assert.deepEqual(asked[1], ['/search/person', 'dicaprio']);
+  Library.add({ ...film(5), want: true, director: 'Lars von Trier' });
+  await search('vontrier');
+  assert.deepEqual(asked[1], ['/search/person', 'von trier'], 'people in your own titles count too');
+});
+
+test('a search for people alone: one request, near misses kept, and a key needed', async () => {
+  const { TitleSearch, TMDB, MovieAPI } = loadReview();
+  MovieAPI.search = () => assert.fail('titles aren’t searched');
+  const asked = [];
+  TMDB.request = async (path, { query }) => {
+    asked.push([path, query]);
+    return { results: Array.from({ length: 12 }, (_, i) => ({ ...someone(i + 1, `Greta Gerwig ${i}`), media_type: undefined })) };
+  };
+  const search = query => new Promise(resolve => {
+    TitleSearch.searcher(found => { if (found.state !== 'searching') resolve(found); }).search(query, { type: 'person', delay: 0 });
+  });
+  TMDB.key = '';
+  assert.match((await search('greta gerwik')).state, /TMDB key/);
+  assert.equal(asked.length, 0);
+  TMDB.key = 'k';
+  const found = await search('greta gerwik');
+  assert.deepEqual([found.state, found.people.length, found.results.length, found.suggestions.length], ['done', 10, 0, 0]);
+  assert.deepEqual(asked, [['/search/person', 'greta gerwik']]);
+});

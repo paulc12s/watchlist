@@ -20,7 +20,7 @@ const UI = {
 
   init() {
     const ids = ['addButton', 'undoBar', 'undoMessage', 'undoButton',
-      'platformOptions', 'addSheet', 'addModes', 'addSearch', 'addType', 'addResults', 'manualTitle',
+      'platformOptions', 'addSheet', 'addModes', 'addSearch', 'addSearchClear', 'addType', 'addResults', 'manualTitle',
       'manualType', 'manualGenre', 'youtubeUrl', 'youtubeTitle', 'addOptions', 'addChosen', 'addPriority', 'addTags',
       'addPlatform', 'addSeasons', 'addSeenLove', 'addSeenUp', 'addSeenDown', 'addToList', 'titleSheet', 'titleName', 'titleDetails', 'titleThumbs',
       'titleWant', 'titleRewatch', 'titleStars', 'titleNotes', 'titlePriority', 'titleTags', 'titlePlatform',
@@ -99,17 +99,24 @@ const UI = {
       if (tab) this.setAddMode(tab.dataset.addMode);
     });
     els.addSearch.addEventListener('input', () => this.searchSoon());
+    // The × in the search (shown by CSS while there's text): ready to type again
+    els.addSearchClear.addEventListener('click', () => {
+      els.addSearch.value = '';
+      this.searchSoon(0);
+      els.addSearch.focus();
+    });
     els.addSearch.addEventListener('keydown', event => {
       if (event.key !== 'Enter') return;
       event.preventDefault();
+      if (this.add.chosen) return;
       const [first] = this.shownResults();
-      if (first && !this.add.chosen) this.chooseFound(first);
+      if (first) this.chooseFound(first);
+      else if (this.add.type === 'person' && !this.add.person && this.add.people.length) this.openPerson(this.add.people[0]);
     });
     els.addType.addEventListener('click', event => {
       const button = event.target.closest('[data-type]');
       if (!button) return;
-      this.add.type = button.dataset.type;
-      setChecked(els.addType, 'type', this.add.type);
+      this.setAddType(button.dataset.type);
       this.searchSoon(0);
     });
     els.manualType.addEventListener('click', event => {
@@ -157,8 +164,8 @@ const UI = {
     this.add.person = null;
     this.add.state = '';
     els.addSearch.value = query;
-    // Finding people takes TMDB
-    els.addSearch.placeholder = TMDB.hasKey() ? 'Title, person, year or IMDb link' : 'Film or show, a year, or an IMDb link';
+    // Films or TV stays chosen from last time; People doesn't, as + is mostly for titles
+    this.setAddType(this.add.type === 'person' ? '' : this.add.type);
     [els.manualTitle, els.manualGenre, els.youtubeUrl, els.youtubeTitle, els.addPlatform].forEach(input => { input.value = ''; });
     this.tagFields.add.set([]);
     setChecked(els.addPriority, 'priority', 'medium');
@@ -170,6 +177,16 @@ const UI = {
     // The bundled films load the first time they could be suggested
     const lists = TitleSearch.loadLists();
     if (query) lists.then(() => { if (els.addSheet.open) this.searchSoon(0); });
+  },
+
+  // All (''), 'movie', 'series' or 'person'
+  setAddType(type) {
+    const els = this.elements;
+    this.add.type = type;
+    setChecked(els.addType, 'type', type);
+    // Finding people takes TMDB
+    els.addSearch.placeholder = type === 'person' ? 'Actor or director'
+      : TMDB.hasKey() ? 'Title, person, year or IMDb link' : 'Film or show, a year, or an IMDb link';
   },
 
   // Shows found by searching; one added by hand has them on its own sheet
@@ -212,8 +229,9 @@ const UI = {
     this.add.people = people;
     this.add.state = state;
     const message = state !== 'done' && state !== 'searching' && state !== 'short' ? state
-      : tooMany ? 'Too many matches. Keep typing, or add a year (e.g. "dune 1984").'
-        : 'No matches. Check the spelling, add the year, or add it by hand.';
+      : this.add.type === 'person' ? 'No one found. Check the spelling.'
+        : tooMany ? 'Too many matches. Keep typing, or add a year (e.g. "dune 1984").'
+          : 'No matches. Check the spelling, add the year, or add it by hand.';
     this.renderResults(message);
     if (state !== 'done') return;
     // Director and cast for the top results, to tell same-named titles apart;
@@ -278,7 +296,7 @@ const UI = {
   },
 
   renderResults(emptyMessage = '') {
-    const { results, suggestions, people, person, chosen, state } = this.add;
+    const { results, suggestions, people, person, chosen, state, type } = this.add;
     const els = this.elements;
     if (chosen) {
       els.addResults.innerHTML = '';
@@ -300,7 +318,7 @@ const UI = {
     }
     // With nothing from OMDb, the suggestions are the best guess at what you meant
     const didYouMean = state === 'done' && !results.length && suggestions.length;
-    const footer = state === 'short' ? 'Keep typing to search everything…'
+    const footer = state === 'short' ? (type === 'person' ? 'Keep typing…' : 'Keep typing to search everything…')
       : state === 'searching' ? 'Searching…'
         : (state === 'done' ? !any : state) && emptyMessage;
     const missing = state === 'done' && !any && !TMDB.hasKey() && 'Still not here? A free TMDB key in Settings searches more titles, or add it by hand.';
@@ -311,7 +329,7 @@ const UI = {
       ...suggestions.map(row),
       results.length > 0 && suggestions.length > 0 && label('More results'),
       ...results.map((result, at) => row(result, suggestions.length + at)),
-      people.length > 0 && label('People'),
+      people.length > 0 && type !== 'person' && label('People'),
       ...people.map((found, at) => ({ key: `person:${found.person}`, html: this.personHTML(found, at) })),
       footer && hint(footer),
       missing && hint(missing)
