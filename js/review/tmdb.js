@@ -177,15 +177,20 @@ const TMDB = {
   // One service under the many names TMDB lists it by: sold through another
   // ("AMC+ Amazon Channel"), with ads ("Netflix Standard with Ads"), or by
   // tier ("Paramount Plus Essential"). Returns { key, name, seller, tier }:
-  // key is the same for all of them, seller is who else sells it, and tier is
-  // set for a dearer one, as a title can be on that alone
+  // key is the same for all of them, name is short ("Apple TV Store" is
+  // Apple), seller is who else sells it, and tier is set for a dearer one, as
+  // a title can be on that alone
   // ("Amzon" is TMDB's own spelling, on a couple)
   CHANNEL: /\s+(ama?zon|apple tv|roku premium) channel$/i,
-  SELLERS: { amazon: 'Amazon', amzon: 'Amazon', 'apple tv': 'Apple TV', 'roku premium': 'Roku' },
+  SELLERS: { amazon: 'Amazon', amzon: 'Amazon', 'apple tv': 'Apple', 'roku premium': 'Roku' },
   TIERS: [
-    [/^(paramount(?: plus|\+)) (?:essential|basic)$/i, ''], [/^(paramount(?: plus|\+)) premium$/i, 'Premium'],
+    [/^(paramount(?: plus|\+)) (?:essential|basic|with showtime)$/i, ''], [/^(paramount(?: plus|\+)) premium$/i, 'Premium'],
     [/^(peacock) premium$/i, ''], [/^(peacock) premium plus$/i, 'Premium Plus']
   ],
+  // Words that only pad a name out, at its end: "Pluto TV", "fuboTV", "Disney Plus"
+  PADDING: /(?:\s+(?:plus|tv|free|store|movies|video|channel|at home|on demand)|\s*\+|(?<=[a-z]{4})TV)$/i,
+  // YouTube TV is a subscription, and nothing to do with what's free on YouTube
+  WHOLE_NAMES: /^youtube tv$/i,
   serviceName(listed) {
     const channel = listed.match(this.CHANNEL);
     let name = listed.replace(this.CHANNEL, '').replace(/ (?:(?:standard|free) )?with ads$/i, '').trim() || listed;
@@ -194,17 +199,28 @@ const TMDB = {
       const match = name.match(shape);
       if (match) [name, tier] = [match[1], dearer];
     }
-    // How these spell themselves
-    name = name.replace(/^(amc|disney|discovery|espn|mgm|paramount) ?(?:plus|\+)$/i, '$1+');
-    return {
-      key: name.toLowerCase().replace(/\bplus\b/g, '+').replace(/\s+/g, ''),
-      name, seller: channel ? this.SELLERS[channel[1].toLowerCase()] : '', tier
-    };
+    name = name.replace(/^amazon (?=prime)/i, '').replace(/^the /i, '');
+    while (!this.WHOLE_NAMES.test(name) && name.replace(this.PADDING, '').length > 1 && this.PADDING.test(name)) name = name.replace(this.PADDING, '');
+    return { key: name.toLowerCase().replace(/\s+/g, ''), name, seller: channel ? this.SELLERS[channel[1].toLowerCase()] : '', tier };
   },
 
-  // TMDB's providers as services, each once, in its order: [{ name, logo, note }].
-  // One you can subscribe to itself drops the others that resell it; one only
-  // sold through others comes after those, and its note says which
+  // Which services come first, by key: the big ones in this order, then the
+  // rest in TMDB's, then those only sold through others, and last the
+  // bundles of live channels, which carry nearly everything
+  MAJOR: ['netflix', 'prime', 'disney', 'hulu', 'hbomax', 'max', 'apple', 'peacock', 'paramount', 'amazon', 'fandango', 'youtube', 'googleplay',
+    'tubi', 'pluto', 'roku', 'crunchyroll', 'starz', 'mgm', 'amc', 'showtime', 'abc', 'nbc', 'cbs', 'fox', 'pbs',
+    'bbciplayer', 'itvx', 'channel4', 'now', 'sky', 'crave', 'stan', 'binge', 'canal'],
+  BUNDLES: ['youtubetv', 'fubo', 'philo', 'sling', 'directv', 'directvstream', 'spectrum'],
+  rank(key, resold) {
+    const at = this.MAJOR.indexOf(key);
+    if (at >= 0) return at;
+    return this.MAJOR.length + (this.BUNDLES.includes(key) ? 2 : resold ? 1 : 0);
+  },
+
+  // TMDB's providers as services, each once: [{ name, logo, note }]. One you
+  // can subscribe to itself drops the others that resell it; one only sold
+  // through others says which. cost, on a provider, is 'free' or 'free with
+  // ads'; a service that also has the title by subscription doesn't say so
   services(providers) {
     const found = new Map();
     providers
@@ -213,18 +229,15 @@ const TMDB = {
       .forEach(p => {
         const { key, name, seller, tier } = this.serviceName(p.provider_name.trim().substring(0, 60));
         const logo = typeof p.logo_path === 'string' && /^\/[\w.-]+$/.test(p.logo_path) ? TMDB_CONFIG.LOGO_URL + p.logo_path : '';
-        if (!found.has(key)) found.set(key, { direct: [], resold: [] });
-        found.get(key)[seller ? 'resold' : 'direct'].push({ name, logo, seller, tier });
+        if (!found.has(key)) found.set(key, { key, direct: [], resold: [] });
+        found.get(key)[seller ? 'resold' : 'direct'].push({ name, logo, seller, tier, cost: p.cost || '' });
       });
-    const all = [...found.values()];
-    return [
-      ...all.filter(s => s.direct.length).map(({ direct }) => ({
-        name: direct[0].name, logo: direct[0].logo, note: direct.every(d => d.tier) ? direct[0].tier : ''
-      })),
-      ...all.filter(s => !s.direct.length).map(({ resold }) => ({
-        name: resold[0].name, logo: resold[0].logo, note: `via ${[...new Set(resold.map(r => r.seller))].join(', ')}`
-      }))
-    ].slice(0, 20);
+    return [...found.values()].map(({ key, direct, resold }) => {
+      const ways = direct.length ? direct : resold;
+      const how = !direct.length ? `via ${[...new Set(resold.map(r => r.seller))].join(', ')}` : direct.every(d => d.tier) ? direct[0].tier : '';
+      const cost = ways.every(w => w.cost) ? (ways.find(w => w.cost === 'free') || ways[0]).cost : '';
+      return { rank: this.rank(key, !direct.length), name: ways[0].name, logo: ways[0].logo, note: [how, cost].filter(Boolean).join(', ') };
+    }).sort((a, b) => a.rank - b.rank).slice(0, 20).map(({ rank, ...service }) => service);
   },
 
   // { region, link, offers: [{ kind, services }], coming: [{ label, day, note }] }.
@@ -234,10 +247,10 @@ const TMDB = {
     // Left out isn't the same as nowhere to watch it
     if (!providers || typeof providers.results !== 'object' || !providers.results) throw new Error('TMDB sent no listings');
     const here = providers.results[region] || {};
-    const offers = [
-      ['stream', ['flatrate']], ['free', ['free']], ['ads', ['ads']], ['buy', ['rent', 'buy']]
-    ].map(([kind, lists]) => ({
-      kind, services: this.services(lists.flatMap(list => (Array.isArray(here[list]) ? here[list] : [])))
+    // Free, with or without ads, is streaming too
+    const COSTS = { free: 'free', ads: 'free with ads' };
+    const offers = [['stream', ['flatrate', 'free', 'ads']], ['buy', ['rent', 'buy']]].map(([kind, lists]) => ({
+      kind, services: this.services(lists.flatMap(list => (Array.isArray(here[list]) ? here[list] : []).map(p => p && { ...p, cost: COSTS[list] })))
     })).filter(offer => offer.services.length);
     const link = typeof here.link === 'string' && here.link.startsWith('https://www.themoviedb.org/') ? here.link : '';
     return { region, link, offers, coming: this.parseComing(data, region, today) };

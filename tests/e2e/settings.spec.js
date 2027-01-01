@@ -148,6 +148,6 @@ test('the region for where to watch: the US until changed, kept, and used', asyn
   await page.locator('#addResults .result', { hasText: 'Testfilm' }).first().click();
   const where = page.locator('#addChosen .where');
   await expect(where).toContainText('BritBox');
-  await expect(where).toContainText('JustWatch · United Kingdom');
+  await expect(where.locator('.where-source')).toHaveAttribute('title', 'From JustWatch · United Kingdom');
   await expect(where).not.toContainText('Netflix');
 });
