@@ -860,14 +860,16 @@ body[data-mode="review"] #dataButton {
   white-space: normal;
 }
 
+/* The short plot, the full width of the sheet: under where to watch, with
+   more details to open right below it */
 .chosen .plot {
-  margin-top: 6px;
+  grid-column: 1 / -1;
+  margin: 0;
   font-size: 0.84rem;
-  line-height: 1.45;
-  color: var(--ink-2);
+  -webkit-line-clamp: 3;
 }
 
-/* Where to watch: quiet rows under the summary, the full width of the sheet */
+/* Where to watch: quiet rows under the poster, the full width of the sheet */
 .where {
   grid-column: 1 / -1;
   padding: 10px 0 8px;
@@ -975,8 +977,8 @@ body[data-mode="review"] #dataButton {
   height: 12px;
 }
 
-/* More details: closed under the summary, the full width of the sheet. Open,
-   the whole plot inside it replaces the summary's two lines */
+/* More details: closed under the short plot, the full width of the sheet.
+   Open, the whole plot inside it replaces the short one */
 .chosen.more-open .plot {
   display: none;
 }
@@ -984,6 +986,10 @@ body[data-mode="review"] #dataButton {
 .more-details {
   grid-column: 1 / -1;
   margin-top: -4px;
+}
+
+.chosen .plot + .more-details {
+  margin-top: -10px;
 }
 
 .more-details > summary {

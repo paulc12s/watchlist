@@ -407,13 +407,18 @@ const UI = {
     if (t.type === 'series' && Title.isSeen(t)) this.elements.titleSeasons.open = true;
   },
 
-  chosenHTML(t) {
+  nameAndYear(t) {
+    return `${t.title}${t.year ? ` (${t.year})` : ''}`;
+  },
+
+  // named: with the title, for a sheet whose heading isn't it
+  chosenHTML(t, named) {
     const genres = Array.isArray(t.genres) ? t.genres.join(', ') : '';
     return html`
       <a class="chosen-poster" href="${this.webUrl(t)}" target="_blank" rel="noopener noreferrer"
         aria-label="${t.type === 'youtube' ? 'Watch' : 'Search the web for'} ${t.title}">${posterHTML(t)}</a>
       <div>
-        <p class="row-title">${t.title}${t.year ? ` (${t.year})` : ''}</p>
+        ${named && html`<p class="row-title">${this.nameAndYear(t)}</p>`}
         <p class="row-meta">
           ${t.rated && html`<span class="certificate" title="${t.type === 'series' ? 'TV rating' : 'Rated'}">${t.rated}</span>`}
           ${[Title.TYPE_NAMES[t.type], genres, t.imdbRating && `★ ${Title.formatRating(t.imdbRating)}`,
@@ -421,9 +426,9 @@ const UI = {
         </p>
         ${this.credits(t) && html`<p class="row-meta">${this.credits(t)}</p>`}
         <div class="chosen-links">${Trailers.html(t)}<div class="honors"></div></div>
-        ${t.plot && html`<p class="plot">${t.plot}</p>`}
       </div>
       ${WhereToWatch.html(t)}
+      ${t.plot && html`<p class="plot">${t.plot}</p>`}
       ${MoreDetails.html(t)}`;
   },
 
@@ -435,7 +440,10 @@ const UI = {
     const keepOpen = Boolean(panel && panel.open && container.dataset.shown === t.imdbID);
     container.classList.remove('more-open');
     container.dataset.shown = t.imdbID || '';
-    container.innerHTML = this.chosenHTML(t);
+    // A title's own sheet has its name as the heading
+    const own = container === this.elements.titleDetails;
+    if (own) this.elements.titleName.textContent = this.nameAndYear(t);
+    container.innerHTML = this.chosenHTML(t, !own);
     MoreDetails.attach(container, t);
     Trailers.attach(container, t);
     WhereToWatch.attach(container, t);
@@ -615,7 +623,6 @@ const UI = {
     };
     els.titleSeasons.hidden = t.type !== 'series';
     els.titleSeasons.open = false;
-    els.titleName.textContent = t.title;
     els.titleDetails.dataset.id = t.id;
     els.titleDetails.dataset.shown = '';
     this.showChosen(els.titleDetails, t);

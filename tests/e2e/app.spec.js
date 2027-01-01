@@ -316,7 +316,22 @@ test('with a TMDB key, both sheets say where to watch, and the platform you ente
   await row(page, 'titleList', FILM.Title).locator('[data-action="open"]').click();
   await check(page.locator('#titleDetails .where'));
   await expect(page.locator('#titlePlatform')).toHaveValue('My DVD shelf');
+  // Its name once, as the heading
+  await expect(page.locator('#titleName')).toHaveText(`${FILM.Title} (2001)`);
+  await expect(page.locator('#titleDetails')).not.toContainText(FILM.Title);
+  // Where to watch, then up to three lines of plot, then the rest to open
+  const parts = await page.locator('#titleDetails').evaluate(el => [...el.children].map(child => child.classList[0] || ''));
+  expect(parts.slice(-3)).toEqual(['where', 'plot', 'more-details']);
+  const plot = page.locator('#titleDetails .plot');
+  await plot.evaluate(el => { el.textContent = 'A long plot that goes on. '.repeat(30); });
+  const lines = await plot.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+  expect(Math.round(lines)).toBe(3);
   await page.screenshot({ path: test.info().outputPath('where.png') });
+  // A long name wraps, clear of the close button
+  await page.locator('#titleName').evaluate(el => { el.textContent = 'Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb (1964)'; });
+  const gap = await page.locator('#titleSheet .sheet-header').evaluate(el => el.querySelector('button').getBoundingClientRect().left - el.querySelector('h2').getBoundingClientRect().right);
+  expect(gap).toBeGreaterThan(0);
+  await page.screenshot({ path: test.info().outputPath('long.png') });
   // Looking changed nothing: the sheet closes without asking to save
   await page.locator('#titleSheet [data-close]').click();
   await expect(page.locator('#titleSheet')).not.toBeVisible();
