@@ -1975,6 +1975,15 @@ body[data-mode="review"] #dataButton {
   font-variant-numeric: tabular-nums;
 }
 
+/* A year's ratings in numbers, under its bar */
+.data-split {
+  grid-column: 2 / -1;
+  margin-top: -8px;
+  font-size: 0.74rem;
+  text-align: left;
+  color: var(--ink-2);
+}
+
 .data-section .film-list {
   margin: 2px 0 10px;
 }

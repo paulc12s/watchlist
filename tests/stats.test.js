@@ -64,3 +64,16 @@ test('critics’ lists: how many of each you have, out of the whole list', () =>
   });
   assert.deepEqual([list.name, list.titles.length, list.of, rest.length], ['Top four', 2, 4, 0]);
 });
+
+test('ratings by year: newest first, by when they were rated, undated ones last', () => {
+  const rows = Stats.byYear(titles(
+    film(1, { year: 1972, verdict: 'up', stars: 5, reviewDate: '2026-06-01T12:00:00Z' }),
+    film(2, { year: 2026, verdict: 'down', reviewDate: '2025-06-01T12:00:00Z' }),
+    film(3, { verdict: 'up' }),
+    film(4, { verdict: 'up', reviewDate: '2026-02-01T12:00:00Z' })
+  ));
+  assert.deepEqual(plain(rows.map(r => [r.name, r.titles.length, r.up, r.loved])), [['2026', 2, 2, 1], ['2025', 1, 0, 0], ['No date', 1, 1, 0]]);
+  // The year where you are: local midnight on January 1 is the new year
+  const midnight = new Date(2026, 0, 1);
+  assert.equal(Stats.byYear(titles(film(5, { verdict: 'up', reviewDate: midnight.toISOString() })))[0].name, '2026');
+});

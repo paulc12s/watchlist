@@ -355,6 +355,10 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
     { title: 'Liked it', year: 2003, genres: ['Drama'], verdict: 'up', want: false },
     { title: 'Did not', year: 2004, genres: ['Drama'], verdict: 'down', want: false }
   ]);
+  // Adding dates a rating today; these are from two years
+  await page.evaluate(() => Library.all().filter(t => t.verdict).forEach(t => {
+    t.reviewDate = t.title === 'Liked it' ? '2025-05-01T12:00:00.000Z' : '2026-05-01T12:00:00.000Z';
+  }));
   await page.locator('#dataButton').click();
   const item = name => body.locator(`[data-row="${name}"]`);
   await expect(item('Genres:Crime').locator('.data-count')).toHaveText('2');
@@ -370,7 +374,15 @@ test('Data: counts for the list on screen, and a row opens its titles', async ({
   await page.locator('#titleSheet [data-close]').click();
   await expect(sheet).toBeVisible();
 
+  await expect(body).not.toContainText('Rated by year');
   await page.locator('#dataTabs [data-list="rated"]').click();
+  // Each year's ratings, newest first, and a tap lists them
+  await expect(body.locator('[data-row^="Rated by year:"] .data-name')).toHaveText(['2026', '2025']);
+  await expect(item('Rated by year:2026')).toContainText('1 loved · 1 not for me');
+  await item('Rated by year:2026').click();
+  await expect(body.locator('[data-title]')).toHaveCount(2);
+  await page.screenshot({ path: test.info().outputPath('years.png') });
+  await item('Rated by year:2026').click();
   await expect(item('Genres:Drama').locator('.data-count')).toHaveText('2/3');
   await expect(body).toContainText('67%');
   // Loved, liked and not for me, in that order and each its own colour
