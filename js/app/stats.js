@@ -58,6 +58,15 @@ const Stats = {
     };
   },
 
+  // What you rated each year, newest first, by when you last changed the
+  // rating, stars or notes (the one date kept), in this device's time. Those
+  // from before dates were kept come last, so the years add up to everything
+  UNDATED: 'No date',
+  byYear(titles) {
+    return this.tally(titles, t => [t.reviewDate ? String(new Date(t.reviewDate).getFullYear()) : this.UNDATED])
+      .sort((a, b) => (a.name === this.UNDATED) - (b.name === this.UNDATED) || b.name.localeCompare(a.name));
+  },
+
   // honors is data/honors.json: titles maps an IMDb ID to [won, nominated],
   // each a list of places in awards ([group, category])
   awards(titles, honors) {

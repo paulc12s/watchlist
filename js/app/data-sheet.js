@@ -112,6 +112,7 @@ const DataSheet = {
       ${rated
         ? html`<p class="hint data-key"><span class="key-item"><span class="data-swatch loved"></span>Loved</span><span class="key-item"><span class="data-swatch liked"></span>Liked</span><span class="key-item"><span class="data-swatch"></span>Not for me</span><span>Counts are liked (with loved) / rated. Tap a row for its titles.</span></p>`
         : html`<p class="hint">Tap a row for its titles.</p>`}
+      ${rated && this.section('Rated by year', Stats.byYear(titles), true)}
       ${this.section('Genres', stats.genres)}
       ${this.section('Eras', stats.eras)}
       ${!this.files && html`<p class="hint">Loading awards…</p>`}
@@ -124,26 +125,27 @@ const DataSheet = {
       ${this.section('Actors', stats.actors)}`;
   },
 
-  // Bars run to the longest in the section; a critics' list's, to the whole list
-  section(heading, rows) {
+  // Bars run to the longest in the section; a critics' list's, to the whole list.
+  // split: with each row's loved, liked and not for me written out
+  section(heading, rows, split = false) {
     if (!rows.length) return '';
     const most = Math.max(...rows.map(r => r.titles.length));
     return html`
       <section class="data-section">
         <h3>${heading}</h3>
-        <ul>${rows.map(r => this.rowHTML(`${heading}:${r.name}`, r, r.of || most))}</ul>
+        <ul>${rows.map(r => this.rowHTML(`${heading}:${r.name}`, r, r.of || most, split))}</ul>
       </section>`;
   },
 
   // In Rated a bar is loved, then liked, then not for me; in Watchlist it's one colour
-  rowHTML(key, { name, titles, up, loved, of }, most) {
+  rowHTML(key, { name, titles, up, loved, of }, most, split) {
     this.rowTitles.set(key, titles);
     const count = titles.length;
     const open = this.opened === key;
     const width = n => (100 * n / most).toFixed(1);
     const rated = this.list === 'rated';
     const parts = rated ? [['loved', loved], ['liked', up - loved], ['', count - up]] : [['liked', count]];
-    const said = [`${count}${of ? ` of ${of}` : ''} ${count === 1 ? 'title' : 'titles'}`, rated && `${up} liked`, rated && loved > 0 && `${loved} of them loved`].filter(Boolean).join(', ');
+    const said = [`${count}${of ? ` of ${of}` : ''} ${count === 1 ? 'title' : 'titles'}`, rated && `${up} liked`, rated && loved > 0 && `${loved} of them loved`, split && count > up && `${count - up} not for me`].filter(Boolean).join(', ');
     return html`
       <li>
         <button type="button" class="data-row" data-row="${key}" aria-expanded="${String(open)}" aria-label="${name}: ${said}">
@@ -152,6 +154,7 @@ const DataSheet = {
             ${parts.map(([kind, n]) => n > 0 && html`<span class="data-fill ${kind}" data-width="${width(n)}"></span>`)}
           </span>
           <span class="data-count">${rated ? `${up}/${count}` : count}</span>
+          ${split && html`<span class="data-split">${[[loved, 'loved'], [up - loved, 'liked'], [count - up, 'not for me']].filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`).join(' · ')}</span>`}
         </button>
         ${open && this.titlesHTML(titles)}
       </li>`;
