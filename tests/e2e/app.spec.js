@@ -306,8 +306,23 @@ test('with a TMDB key, both sheets say where to watch, and the platform you ente
   await page.locator('#tmdbSave').click();
   await chooseTestfilm(page);
   const check = async where => {
-    for (const text of ['Netflix', 'Apple TV', 'Amazon Video', 'Digital release', '2099', 'Peacock', 'JustWatch · United States']) await expect(where).toContainText(text);
+    for (const text of ['Apple', 'Amazon', 'Digital release', '2099', 'Peacock', 'JustWatch']) await expect(where).toContainText(text);
     await expect(where.locator('a')).toHaveAttribute('href', 'https://www.themoviedb.org/movie/42/watch?locale=US');
+    await expect(where.locator('a')).toHaveAttribute('title', 'From JustWatch · United States');
+    // Three lines, the big services first
+    await expect(where.locator('button.service:visible img')).toHaveCount(5);
+    await expect(where.locator('button.service').first()).toHaveAccessibleName('Netflix');
+    expect(await where.evaluate(el => el.clientHeight)).toBeLessThan(110);
+    // A tap names a service, another tap puts the name away
+    const pluto = where.getByRole('button', { name: 'Pluto · free with ads' });
+    await expect(pluto).toBeHidden();
+    await where.getByRole('button', { name: 'Show 3 more' }).click();
+    await pluto.click();
+    await expect(where.locator('.where-name')).toHaveText('Pluto · free with ads');
+    await where.getByRole('button', { name: 'Hulu' }).click();
+    await expect(where.locator('.where-name')).toHaveText('Hulu');
+    await where.getByRole('button', { name: 'Hulu' }).click();
+    await expect(where.locator('.where-name')).toHaveCount(0);
   };
   await check(page.locator('#addChosen .where'));
   await page.locator('#addPlatform').fill('My DVD shelf');
@@ -344,7 +359,7 @@ test('a streaming service whose logo won’t load is just its name', async ({ ap
   await page.locator('#tmdbKey').fill('abc123');
   await page.locator('#tmdbSave').click();
   await chooseTestfilm(page);
-  const netflix = page.locator('#addChosen .service', { hasText: 'Netflix' });
+  const netflix = page.locator('#addChosen .service[data-name="Netflix"]');
   await expect(netflix).toBeVisible();
   await expect(netflix.locator('*')).toHaveCount(0);
   await expect(netflix).toHaveText('Netflix');

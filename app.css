@@ -869,27 +869,24 @@ body[data-mode="review"] #dataButton {
   -webkit-line-clamp: 3;
 }
 
-/* Where to watch: quiet rows under the poster, the full width of the sheet */
+/* Where to watch: up to three lines under the poster, the full width of the sheet */
 .where {
   grid-column: 1 / -1;
-  padding: 10px 0 8px;
+  padding: 4px 0;
   border-block: 1px solid var(--hairline);
-  font-size: 0.84rem;
+  font-size: 0.8rem;
   line-height: 20px;
 }
 
 .where-rows {
   display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 10px 16px;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 10px;
   margin: 0;
 }
 
 .where-rows dt {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 20px;
+  line-height: 32px;
   font-size: 0.78rem;
   color: var(--ink-3);
 }
@@ -897,78 +894,104 @@ body[data-mode="review"] #dataButton {
 .where-rows dd {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  align-items: center;
   min-width: 0;
+  min-height: 32px;
   margin: 0;
   color: var(--ink);
 }
 
+/* The space around a logo is part of its button */
 .service {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+}
+
+.service[hidden] {
+  display: none;
+}
+
+button.service,
+.where-more {
+  cursor: pointer;
 }
 
 .chosen .service img {
   flex: none;
-  width: 20px;
-  height: 20px;
-  border-radius: 5px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
   background: var(--well);
   /* An edge for black logos on dark, and white ones on light */
   box-shadow: 0 0 0 1px var(--hairline);
 }
 
-.service small {
-  font-size: 0.72rem;
-  color: var(--ink-3);
+.service[aria-expanded="true"] img {
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
-.where-note {
-  color: var(--ink-2);
+/* The name of the one tapped, on a line of its own */
+.where-name {
+  flex-basis: 100%;
+  order: 1;
+  padding: 0 4px 6px;
 }
 
-/* A long note goes under its date, close to it */
-.where-rows dd:has(.where-note) {
-  row-gap: 2px;
-}
-
-.where-none + .where-rows {
-  margin-top: 10px;
-}
-
-/* Taller to tap than it looks */
 .where-more {
-  margin: -8px;
-  padding: 8px;
+  min-height: 32px;
+  padding: 0 6px;
   border: 0;
   background: none;
   font: inherit;
   color: var(--accent);
-  cursor: pointer;
 }
 
 .where .where-none {
   margin: 0;
+  line-height: 32px;
   color: var(--ink-3);
 }
 
-.where .where-source {
+.where .where-loading {
+  min-height: 64px;
+}
+
+.where .where-dates {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 8px 0 0;
-  font-size: 0.72rem;
+  align-items: center;
+  margin: 0;
+  line-height: 32px;
   color: var(--ink-3);
 }
 
-.where-source a {
+.where-dates > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where-dates b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.where-source {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 4px;
-  margin: -8px 0;
-  padding: 8px 0;
-  color: var(--ink-2);
+  min-height: 32px;
+  margin-left: auto;
+  padding-left: 8px;
+  font-size: 0.72rem;
+  color: var(--ink-3);
   text-decoration: none;
 }
 

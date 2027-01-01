@@ -137,8 +137,9 @@ test('where to watch: the US services by kind, in order, junk dropped', () => {
   } } });
   const names = found => found.offers.map(({ kind, services }) => [kind, ...services.map(s => s.name)]);
   assert.deepEqual(plain([where.region, where.link, where.coming]), ['US', link, []]);
-  assert.deepEqual(plain(names(where)), [['stream', 'Netflix', 'Hulu'], ['ads', 'Tubi TV'], ['buy', 'Apple TV', 'Amazon Video']]);
-  assert.deepEqual(plain(where.offers[0].services.map(s => s.logo)), ['https://image.tmdb.org/t/p/w92/n.jpg', '']);
+  assert.deepEqual(plain(names(where)), [['stream', 'Netflix', 'Hulu', 'Tubi'], ['buy', 'Apple', 'Amazon']]);
+  assert.deepEqual(plain(where.offers[0].services.map(s => s.logo)), ['https://image.tmdb.org/t/p/w92/n.jpg', '', '']);
+  assert.deepEqual(plain(where.offers[0].services.map(s => s.note)), ['', '', 'free with ads'], 'free is streaming too, and says so');
   assert.deepEqual(plain(TMDB.parseWhere({ 'watch/providers': { results: { US: { link: 'javascript:alert(1)' } } } })), { region: 'US', link: '', offers: [], coming: [] });
   assert.throws(() => TMDB.parseWhere({ id: 42 }), /no listings/, 'no answer is not the same as nowhere');
 });
@@ -179,7 +180,7 @@ test('where to watch: needs a key; one request shared with the trailer; a failur
   await Promise.all([Trailers.lookup(t.imdbID), TMDB.where(t.imdbID), TMDB.where(t.imdbID)]);
   assert.deepEqual(asked, ['/3/find/tt0000042', '/3/movie/42']);
   assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers: [], coming: [] })), /Not listed/);
-  assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers: [], coming: [{ label: 'Digital release', day: '2027-01-14', note: '<b>' }] })), /14.*2027.*&lt;b&gt;|2027.*&lt;b&gt;/);
+  assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers: [], coming: [{ label: 'Digital release', day: '2099-01-14', note: '<b>' }] })), /2099.*&lt;b&gt;/);
 });
 
 test('where to watch: another region has its own services and dates, from the same answer', async () => {
@@ -206,30 +207,70 @@ test('where to watch: another region has its own services and dates, from the sa
 
 test('where to watch: a long list of services keeps the rest behind a button', () => {
   const { WhereToWatch } = loadDetails();
-  const list = n => String(WhereToWatch.servicesHTML(Array.from({ length: n }, (_, i) => ({ name: `S${i}`, logo: '' }))));
-  const hidden = markup => (markup.match(/class="service" hidden/g) || []).length;
-  assert.deepEqual([hidden(list(5)), hidden(list(7))], [0, 3]);
-  assert.match(list(7), /data-more[^>]*>\+3</);
-  assert.doesNotMatch(list(5), /data-more/);
+  const list = n => String(WhereToWatch.servicesHTML(Array.from({ length: n }, (_, i) => ({ name: `S${i}`, logo: '', note: '' })), 5));
+  const hidden = markup => (markup.match(/ hidden>/g) || []).length;
+  assert.deepEqual([hidden(list(6)), hidden(list(8))], [0, 3]);
+  assert.match(list(8), /data-more[^>]*>\+3</);
+  assert.doesNotMatch(list(6), /data-more/);
+  assert.doesNotMatch(list(1), /button/, 'one alone is named already');
+});
+
+test('where to watch: three lines at most, with JustWatch credited on the last', () => {
+  const { WhereToWatch } = loadDetails();
+  const some = n => Array.from({ length: n }, (_, i) => ({ name: `S${i}`, logo: '', note: '' }));
+  const offers = [{ kind: 'stream', services: some(9) }, { kind: 'buy', services: some(9) }];
+  const coming = [
+    { label: 'In theaters', day: '2026-12-01', note: 'Limited' }, { label: 'In theaters', day: '2026-12-25', note: '' },
+    { label: 'Digital release', day: '2027-02-01', note: 'Hulu' }, { label: 'Digital release', day: '2027-03-01', note: '' }
+  ];
+  assert.deepEqual(plain(WhereToWatch.dates(coming, '2026-12-20').map(d => d.day)), ['2026-12-25', '2027-02-01'], 'the next of each kind');
+  assert.deepEqual(plain(WhereToWatch.dates(coming.slice(0, 2), '2027-01-02').map(d => d.day)), ['2026-12-25'], 'or the latest');
+  const lines = markup => (markup.match(/<dt>|class="where-dates"/g) || []).length;
+  const all = String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers, coming }));
+  assert.match(all, /Theaters <b>.* · Digital <b>/, 'two dates are said shorter, to fit');
+  assert.match(String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers, coming: coming.slice(2, 3) })), /Digital release <b>/);
+  const without = String(WhereToWatch.bodyHTML({ region: 'US', link: '', offers, coming: [] }));
+  assert.deepEqual([lines(all), lines(without)], [3, 2]);
+  for (const markup of [all, without]) assert.equal(markup.match(/class="where-source"/g).length, 1);
+  const year = (day, now) => /\d{4}/.test(WhereToWatch.date(day, new Date(now)));
+  assert.deepEqual([year('2027-01-14', '2026-12-31T12:00:00'), year('2028-01-14', '2026-12-31T12:00:00')], [false, true], 'the year only when far off');
 });
 
 test('where to watch: a service listed several ways is shown once', () => {
   const { TMDB } = loadDetails();
   const shown = (...names) => plain(TMDB.services(providers(...names))).map(s => [s.name, s.note].filter(Boolean).join(' | '));
   assert.deepEqual(shown('Netflix', 'AMC Plus Apple TV channel', 'AMC+ Amazon Channel', 'Netflix Standard with Ads', 'AMC+ Roku Premium Channel', 'AMC+', 'The Roku Channel'),
-    ['Netflix', 'AMC+', 'The Roku Channel']);
+    ['Netflix', 'Roku', 'AMC']);
   assert.deepEqual(shown('Paramount Plus Premium', 'Paramount Plus Essential', 'Paramount+ Amazon Channel', 'Peacock Premium', 'Peacock Premium Plus', 'Amazon Prime Video', 'Amazon Prime Video with Ads'),
-    ['Paramount+', 'Peacock', 'Amazon Prime Video']);
-  assert.deepEqual(shown('Britbox Apple TV channel', 'BritBox', 'AcornTV Amazon Channel', 'Acorn TV', 'Apple TV Amazon Channel', 'Apple TV'), ['BritBox', 'Acorn TV', 'Apple TV']);
+    ['Prime', 'Peacock', 'Paramount']);
+  assert.deepEqual(shown('Britbox Apple TV channel', 'BritBox', 'AcornTV Amazon Channel', 'Acorn TV', 'Apple TV Amazon Channel', 'Apple TV'), ['Apple', 'BritBox', 'Acorn']);
   // Only on the dearer tier, whatever a reseller has
-  assert.deepEqual(shown('Paramount Plus Premium', 'Paramount+ Amazon Channel'), ['Paramount+ | Premium']);
+  assert.deepEqual(shown('Paramount Plus Premium', 'Paramount+ Amazon Channel'), ['Paramount | Premium']);
   // Only through others: said, and after the ones you can subscribe to
   assert.deepEqual(shown('PBS Masterpiece Amazon Channel', 'Shudder Apple TV channel', 'Shudder Amazon Channel', 'PBS'),
-    ['PBS', 'PBS Masterpiece | via Amazon', 'Shudder | via Apple TV, Amazon']);
+    ['PBS', 'PBS Masterpiece | via Amazon', 'Shudder | via Apple, Amazon']);
   assert.deepEqual(shown('Outside TV Features Amzon Channel'), ['Outside TV Features | via Amazon']);
   // Alike, but not the same
-  const apart = ['YouTube', 'YouTube TV', 'YouTube Premium', 'ITVX', 'ITVX Premium', 'PBS', 'PBS Kids', 'Channel 4', 'Channel 4 Plus', 'Night Flight Plus', 'Criterion Channel'];
+  const apart = ['YouTube', 'PBS', 'ITVX', 'Channel 4', 'YouTube Premium', 'ITVX Premium', 'PBS Kids', 'YouTube TV'];
   assert.deepEqual(shown(...apart), apart);
+});
+
+test('where to watch: short names, and the major services first', () => {
+  const { TMDB } = loadDetails();
+  const short = name => TMDB.serviceName(name).name;
+  for (const [listed, name] of [['Apple TV Store', 'Apple'], ['Amazon Video', 'Amazon'], ['Fandango At Home', 'Fandango'], ['Fandango at Home Free', 'Fandango'], ['Google Play Movies', 'Google Play'],
+    ['YouTube Free', 'YouTube'], ['YouTube TV', 'YouTube TV'], ['Pluto TV', 'Pluto'], ['fuboTV', 'fubo'], ['Disney Plus', 'Disney'], ['Discovery+', 'Discovery'], ['Spectrum On Demand', 'Spectrum'],
+    ['The Roku Channel', 'Roku'], ['Microsoft Store', 'Microsoft'], ['Criterion Channel', 'Criterion'], ['Paramount+ with Showtime', 'Paramount'], ['HBO Max Amazon Channel', 'HBO Max'],
+    ['MTV', 'MTV'], ['ITV', 'ITV'], ['truTV', 'truTV'], ['TV', 'TV'], ['Plus', 'Plus'], ['Netflix', 'Netflix']]) assert.equal(short(listed), name, listed);
+  // As TMDB lists The Lord of the Rings, The Office and The Matrix
+  const order = (...names) => plain(TMDB.services(providers(...names))).map(s => s.name);
+  assert.deepEqual(order('fuboTV', 'HBO Max Amazon Channel', 'HBO Max', 'YouTube TV'), ['HBO Max', 'fubo', 'YouTube TV']);
+  assert.deepEqual(order('YouTube TV', 'TBS', 'Peacock Premium', 'Peacock Premium Plus'), ['Peacock', 'TBS', 'YouTube TV']);
+  assert.deepEqual(order('Plex', 'Google Play Movies', 'YouTube', 'Spectrum On Demand', 'Apple TV Store', 'Amazon Video', 'Fandango At Home'),
+    ['Apple', 'Amazon', 'Fandango', 'YouTube', 'Google Play', 'Plex', 'Spectrum']);
+  // By subscription and free: nothing to say; free both ways: plainly free
+  const cost = (...ways) => plain(TMDB.services(ways.map(([provider_name, c]) => ({ provider_name, cost: c })))).map(s => s.note);
+  assert.deepEqual([cost(['Peacock', ''], ['Peacock', 'free with ads']), cost(['Plex', 'free with ads'], ['Plex', 'free'])], [[''], ['free']]);
 });
 
 test('where to watch: a film\'s opening in theaters, coming or recent, and unnamed digital dates once', () => {
